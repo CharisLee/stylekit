@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useId, useState } from "react";
+import { LocalizedLink } from "@/components/i18n/localized-link";
+import { useId, useRef, useState } from "react";
+import { Shore } from "./shore";
+import styles from "./showcase.module.css";
 import { useI18n } from "@/lib/i18n/context";
 import { CoatedPaper, Impression, IrishMoss } from "@/lib/style-preview/styles/cyanotype-atlas";
 
@@ -103,12 +105,24 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-4";
 const key = `min-h-11 rounded-none border px-4 font-mono text-sm hover:bg-[#d6e9e8] hover:text-[#082b55] active:bg-[#a5d2e1] focus-visible:outline-[#f3f1de] ${focus}`;
 const field = `min-h-11 w-full min-w-0 rounded-none border border-[#083e78] bg-[#f3f1de] px-3 py-2 font-serif text-base text-[#082b55] ${focus}`;
 const chapter = "border-t border-[#083e78] py-10 md:py-16";
-const heading = "text-3xl font-normal leading-tight md:text-4xl";
+const heading = styles.chapter;
 const small = "font-mono text-xs tracking-[.1em]";
 
 type Plate = (typeof plates)[number];
+type PlateChoice = { zh: boolean; plate: Plate; choose: (index: number) => void };
 
-function Notebook({ plate, zh }: { plate: Plate; zh: boolean }) {
+function SwitchPlate({ plate, choose, zh }: PlateChoice) {
+  return (
+    <label className="flex flex-wrap items-center gap-2">
+      {zh ? "图版" : "Plate"}
+      <select className="max-w-full min-h-11 border-b text-base italic" value={plates.indexOf(plate)} onChange={(e) => choose(Number(e.target.value))}>
+        {plates.map((item, i) => <option key={item.number} value={i}>{item.number} · {item.species}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function Notebook({ plate, zh, choose }: PlateChoice) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [invalidPlate, setInvalidPlate] = useState<string>();
@@ -125,7 +139,7 @@ function Notebook({ plate, zh }: { plate: Plate; zh: boolean }) {
     <section id="notes" className={`${chapter} grid gap-6 md:grid-cols-[2fr_3fr]`}>
       <div>
         <h2 className={heading}>{zh ? "观察笔记" : "Observation book"}</h2>
-        <p className="mt-4"><i lang="la">{plate.species}</i></p>
+        <div className="mt-5"><SwitchPlate plate={plate} zh={zh} choose={choose} /></div>
         <p className="mt-2 max-w-sm text-sm" role="note">
           {zh ? "每张图版各有一页笔记。刷新或离开本页后笔记会清空。" : "Each plate has its own entry. Notes are cleared when you reload or leave this page."}
         </p>
@@ -163,6 +177,10 @@ function Notebook({ plate, zh }: { plate: Plate; zh: boolean }) {
             <article className="border-l-2 border-[#083e78] bg-[#d6e9e8] p-5">
               <h3 className={small}>{zh ? "已记录 · 图版" : "Recorded · Plate"} {plate.number}</h3>
               <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{saved}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-6">
+                <button className="min-h-11 underline" type="button" disabled={!!draft} onClick={() => updateDraft(saved)}>{zh ? "编辑笔记" : "Edit entry"}</button>
+                <a className="inline-flex min-h-11 items-center underline" download={plate.species + ".txt"} href={`data:text/plain;charset=utf-8,${encodeURIComponent([plate.species, plate.family, saved].join("\n").toWellFormed())}`}>{zh ? "下载笔记" : "Download entry"}</a>
+              </div>
             </article>
           )}
         </div>
@@ -171,52 +189,76 @@ function Notebook({ plate, zh }: { plate: Plate; zh: boolean }) {
   );
 }
 
-function PrintingNotes({ zh }: { zh: boolean }) {
+function PrintDesk({ zh, plate, choose }: PlateChoice) {
+  const [light, setLight] = useState(75);
+  const [rinsed, setRinsed] = useState(true);
+  const [close, setClose] = useState(false);
+  const print = useRef<SVGSVGElement>(null);
+  const Specimen = plate.print;
+
+  function download() {
+    const link = document.createElement("a");
+    link.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(print.current!));
+    link.download = plate.species + (close ? "-detail" : "") + ".svg";
+    link.click();
+  }
+
   return (
     <section id="process" className={chapter}>
-      <h2 className={heading}>{zh ? "接触印相" : "The contact print"}</h2>
-      <blockquote className="my-8 max-w-3xl text-2xl leading-snug md:text-3xl">
-        {zh ? "纸面越蓝，受到的光照越多。标本最厚之处，反倒留下最浅的印痕。" : "The bluest part of the paper received the most light. The thickest part of the plant left the palest mark."}
-      </blockquote>
-      <p className="max-w-3xl leading-relaxed">
+      <div className="grid items-center gap-8 md:grid-cols-[1fr_1.2fr] md:gap-16">
+        <div className="min-w-0">
+          <p className={small}>{zh ? "数字暗房" : "Digital darkroom"}</p>
+          <h2 className={`${styles.chapter} my-5`}>{zh ? "接触印相" : "The contact print"}</h2>
+          <p className="mb-6 max-w-md text-lg leading-relaxed">
+            {zh ? "让同一片叶子挡住光线。拉动试纸，比较水洗前后的蓝色。光照越强，纸面越深，遮住的地方越显眼。" : "Lay a specimen against the paper. Vary the light, then compare the dry sheet with the rinsed print. Where a blade blocks the light, the paper stays pale."}
+          </p>
+          <SwitchPlate plate={plate} choose={choose} zh={zh} />
+          <div className="my-6 flex flex-wrap items-center gap-2" role="group" aria-label={zh ? "构图" : "Framing"}>
+            <button className={styles.selector} aria-pressed={!close} onClick={() => setClose(false)}>{zh ? "整株" : "Whole specimen"}</button>
+            <button className={styles.selector} aria-pressed={close} onClick={() => setClose(true)}>{zh ? "局部" : "Detail"}</button>
+          </div>
+          <label className="block">
+            <span className="flex justify-between">{zh ? "模拟光量" : "Light exposure"}<span className="font-mono tabular-nums">{light}%</span></span>
+            <input className="block min-h-11 w-full cursor-pointer accent-[#083e78]" type="range" min={5} max={100} step={5} value={light} onChange={(e) => setLight(Number(e.target.value))} />
+          </label>
+          <div className="mb-5 flex flex-row-reverse gap-px" aria-hidden>
+            {swatches.map(([hex]) => <span key={hex} style={{ background: hex }} className="h-4 grow border border-[#082b55]/20" />)}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button className={styles.selector} onClick={() => setRinsed(!rinsed)}>
+              {rinsed ? (zh ? "查看水洗前" : "Before rinse") : (zh ? "水洗显影" : "Rinse print")}
+            </button>
+            <button onClick={download} className="min-h-11 bg-[#083e78] px-4 text-[#f3f1de] focus-visible:outline-[#083e78]!">{zh ? "下载图版 SVG" : "Download SVG"}</button>
+          </div>
+        </div>
+        <figure className={`${styles.figure} min-w-0 p-3 sm:p-5`}>
+          <svg ref={print} viewBox="0 0 660 772" width="990" height="1158" role="img" aria-label={zh ? plate.zh : plate.en} className="h-auto w-full">
+            <rect width="660" height="772" fill="#f3f1de" />
+            <g transform="translate(24 24)">
+              <rect width="612" height="594" fill={rinsed ? "#a5d2e1" : "#d6e9e8"} />
+              <rect width="612" height="594" fill={rinsed ? "#082b55" : "#587267"} opacity={light / 100} />
+              <svg x="6" y="16" width="600" height="560" viewBox={close ? plate.crop : "0 0 600 560"} overflow="hidden">
+                <g fill={rinsed ? "#f3f1de" : "#d6e9e8"}><Specimen /></g>
+              </svg>
+            </g>
+            <g fontFamily="Georgia, serif" fill="#082b55">
+              <text x="26" y="669" fontSize="36" fontStyle="italic">{plate.species} <tspan fontStyle="normal" fontSize="21">{plate.authority}</tspan></text>
+              <text x="632" y="667" textAnchor="end" fontSize="21">Pl. {plate.number}</text>
+              <path stroke="#083e78" d="M24 696H636" />
+              <text x="26" y="734" fontSize="21">{plate.family}</text>
+              <text x="632" y="734" textAnchor="end" fontSize="20">{`${light}% · ${rinsed ? (zh ? "水洗后" : "Rinsed") : (zh ? "水洗前" : "Unwashed")}`}</text>
+            </g>
+          </svg>
+          <figcaption role="status" className="sr-only">{plate.species} · {rinsed ? (zh ? "水洗后" : "Rinsed") : (zh ? "水洗前" : "Unwashed")}</figcaption>
+        </figure>
+      </div>
+      <p className="mt-10 max-w-2xl text-sm leading-relaxed">
         {zh ? "技法参照：安娜·阿特金斯，" : "Process reference: Anna Atkins, "}
         <a className={`${focus} underline underline-offset-4`} href="https://www.metmuseum.org/art/collection/search/291634">
           <i>Porphyra laciniata</i>
         </a>
         {zh ? "，约 1853 年，大都会艺术博物馆。本册是原创数字习作，并非实物等比例照片。" : ", ca. 1853, The Metropolitan Museum of Art. These plates are original digital studies, not life-size photographs."}
       </p>
-      <section className="mt-10">
-        <h3 className="text-2xl">{zh ? "从显蓝到留白" : "From exposed to uncoated"}</h3>
-        <ul className="mt-4 grid grid-cols-2 gap-y-3 sm:grid-cols-5">
-          {swatches.map(([hex, name, nameEn]) => (
-            <li key={hex}>
-              <div className="mb-2 h-20 border-y border-[#083e78]" style={{ backgroundColor: hex }} />
-              <p>{zh ? name : nameEn}</p>
-              <code className="text-sm">{hex}</code>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="mt-10 grid gap-6 border-y border-[#083e78] py-6 md:grid-cols-2">
-        <div>
-          <h3 className="text-2xl">{zh ? "题签排字" : "Setting the label"}</h3>
-          <p className="mt-3">{zh ? "双名用斜体，命名人保留正体，编号使用等宽字。" : "An italic binomial, an upright authority and a fixed-width plate number."}</p>
-        </div>
-        <article className="border border-[#a5d2e1] bg-[#083e78] p-5 text-[#f3f1de]">
-          <p className={small}>{zh ? "图版 三" : "PL. III"}</p>
-          <p className="mt-3 text-3xl"><i lang="la">Polypodium vulgare</i> <span className="text-lg">L.</span></p>
-        </article>
-      </section>
-      <section className="mt-8 grid gap-8 sm:grid-cols-2">
-        <article>
-          <h3 className="mb-2 text-2xl">{zh ? "保留" : "Preserve"}</h3>
-          <p>{zh ? "枝端的细微差别、枝间的蓝色空隙和清晰的纸边题签。" : "Unequal tips, blue channels between branches and sharp labels in the margin."}</p>
-        </article>
-        <article>
-          <h3 className="mb-2 text-2xl">{zh ? "避免" : "Avoid"}</h3>
-          <p>{zh ? "镜像复制整株、发光轮廓，以及在题签上叠加纸纹。" : "Mirroring the entire plant, outlining it with light or laying grain over the caption."}</p>
-        </article>
-      </section>
     </section>
   );
 }
@@ -243,13 +285,14 @@ export default function CyanotypeAtlasShowcase() {
   }
 
   return (
-    <main className="bg-[#f3f1de] p-2 text-[#082b55] [font-family:Georgia,'Times_New_Roman','Songti_SC',serif] sm:p-4">
+    <main className={`${styles.folio} bg-[#f3f1de] p-2 text-[#082b55] sm:p-4`} lang={zh ? "zh-CN" : "en"}>
       <div className="relative isolate bg-[#083e78] text-[#f3f1de]">
         <CoatedPaper />
         <div className="relative mx-auto max-w-[1200px] px-4 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-x-8 border-b border-[#a5d2e1] py-3 md:py-5">
             <h1 className="text-2xl font-normal md:text-3xl">{zh ? "蓝晒图鉴" : "Cyanotype Atlas"}</h1>
-            <nav aria-label={zh ? "本卷目录" : "Volume contents"} className="flex flex-wrap gap-x-6">
+            <nav aria-label={zh ? "本卷目录" : "Volume contents"} className="flex flex-wrap gap-x-4 sm:gap-x-6">
+              <a href="#shore" className="inline-flex min-h-11 items-center hover:underline">{zh ? "海岸" : "Shore"}</a>
               <a href="#index" className={`${focus} inline-flex min-h-11 items-center hover:underline`}>{zh ? "标本索引" : "Index"}</a>
               <a href="#notes" className={`${focus} inline-flex min-h-11 items-center hover:underline`}>{zh ? "笔记" : "Notes"}</a>
               <a href="#process" className={`${focus} inline-flex min-h-11 items-center hover:underline`}>{zh ? "印相技法" : "Process"}</a>
@@ -257,7 +300,7 @@ export default function CyanotypeAtlasShowcase() {
           </header>
           <section id="plate" tabIndex={-1} aria-labelledby="species" className="grid items-center gap-4 py-5 md:grid-cols-[58fr_42fr] md:gap-8 md:py-10 lg:gap-14">
             <figure className="min-w-0">
-              <div className="aspect-[600/560] w-full">
+              <div key={plate.number + String(detail)} className={`${styles.print} aspect-[600/560] w-full`}>
                 <Impression
                   label={zh ? plate.observationZh : plate.observation}
                   viewBox={detail ? plate.crop : undefined}
@@ -282,7 +325,7 @@ export default function CyanotypeAtlasShowcase() {
                   <span className={small}>{zh ? "图版" : "PLATE"} {plate.number}</span>
                   <span>{plate.group}</span>
                 </div>
-                <h2 id="species" lang="la" className="my-5 text-[clamp(2.25rem,5.1vw,4rem)] font-normal leading-none tracking-tight italic [overflow-wrap:anywhere] lg:my-8">
+                <h2 id="species" lang="la" className={`${styles.species} my-5 [overflow-wrap:anywhere] lg:my-8`}>
                   {genus}<br />{epithet}
                 </h2>
                 <p className="text-lg">{plate.authority}</p>
@@ -307,7 +350,8 @@ export default function CyanotypeAtlasShowcase() {
       </div>
 
       <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-        <section id="index" className="py-10 md:py-16">
+        <Shore zh={zh} />
+        <section id="index" className={chapter}>
           <h2 className={heading}>{zh ? "标本索引" : "Specimen index"}</h2>
           <div className="mt-6 grid items-end gap-4 sm:grid-cols-[2fr_1fr_auto]">
             <label className="grid min-w-0 gap-2">
@@ -341,45 +385,36 @@ export default function CyanotypeAtlasShowcase() {
               : (zh ? `找到 ${results.length} 张图版` : `${results.length} of ${plates.length} plates`)}
           </p>
           {results.length > 0 && (
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-y border-[#083e78]">
-                  <th scope="col" className="py-3 pr-3 font-normal">{zh ? "图版" : "Plate"}</th>
-                  <th scope="col" className="font-normal">{zh ? "学名" : "Species"}</th>
-                  <th scope="col" className="hidden font-normal sm:table-cell">{zh ? "科" : "Family"}</th>
-                  <th scope="col" className="font-normal"><span className="sr-only">{zh ? "阅读状态" : "Reading position"}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((item) => (
-                  <tr key={item.number} className={`border-b border-[#083e78] ${plate === item ? "bg-[#d6e9e8]" : ""}`}>
-                    <td className="py-3 pl-1 font-mono text-sm">{item.number}</td>
-                    <td className="py-2">
-                      <a
-                        href="#plate"
-                        onClick={() => openPlate(plates.indexOf(item))}
-                        aria-current={plate === item ? "true" : undefined}
-                        className={`${focus} inline-flex min-h-11 items-center underline underline-offset-4`}
-                      >
-                        <i lang="la">{item.species}</i>
-                      </a>
-                      <span className="block text-sm sm:hidden">{item.family}</span>
-                    </td>
-                    <td className="hidden sm:table-cell">{item.family}</td>
-                    <td className="pr-1 text-right text-sm">{plate === item && (zh ? "当前" : "Current")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="grid gap-8 sm:grid-cols-3 sm:gap-5 md:gap-9">
+              {results.map((item) => {
+                const Study = item.print;
+                return (
+                  <li key={item.number} className="min-w-0">
+                    <a href="#plate" className="block" onClick={() => openPlate(plates.indexOf(item))} aria-current={plate === item ? "true" : undefined}>
+                      <div className={`${styles.register} aspect-[6/5] px-3`} aria-hidden>
+                        <svg viewBox="0 0 600 560" className="h-full w-full" fill="#f3f1de"><Study /></svg>
+                      </div>
+                      <div className="mt-5 flex flex-wrap justify-between border-b border-[#083e78] pb-2 font-mono text-xs">
+                        <span>{zh ? "图版" : "Plate"} {item.number}</span>
+                        {plate === item && <span>{zh ? "当前图版" : "Open now"}</span>}
+                      </div>
+                      <h3 className="mt-4 text-2xl italic underline decoration-1 underline-offset-4" lang="la">{item.species}</h3>
+                      <p className="mt-2 text-base">{zh ? item.zh : item.en} · {item.family}</p>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
-        <Notebook plate={plate} zh={zh} />
-        <PrintingNotes zh={zh} />
+        <Notebook plate={plate} zh={zh} choose={openPlate} />
+        <PrintDesk plate={plate} zh={zh} choose={openPlate} />
         <footer className="flex flex-wrap items-center justify-between gap-x-4 border-t border-[#083e78] py-5 text-sm">
           <p>{zh ? "第一卷 · 海藻与蕨类" : "Volume I · Seaweeds and ferns"}</p>
-          <Link className={`${focus} inline-flex min-h-11 items-center underline underline-offset-4`} href="/styles/cyanotype-atlas">
+          <a href="#plate" className="inline-flex min-h-11 items-center underline">{zh ? "回到图版" : "Back to plate"}</a>
+          <LocalizedLink className={`${focus} inline-flex min-h-11 items-center underline underline-offset-4`} href="/styles/cyanotype-atlas">
             {zh ? "蓝晒图鉴风格规范" : "Cyanotype Atlas style guide"}
-          </Link>
+          </LocalizedLink>
         </footer>
       </div>
     </main>

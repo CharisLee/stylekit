@@ -1,0 +1,298 @@
+.garden {
+  --paper: #f5f3ee;
+  --stone: #4a5548;
+  --rule: 1px solid rgb(196 187 168 / 50%);
+  --leaf: #9b6546;
+  --bud: #c79863;
+  --bank: #b4b397;
+  --turf: #939875;
+  --hill: #d5cebb;
+  --interval: clamp(5rem, 12vw, 12rem);
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--stone);
+  color-scheme: light;
+  font-family: Georgia, "Baskerville", "Times New Roman", "Noto Serif SC", "Songti SC", SimSun, "Source Han Serif SC", serif;
+  font-weight: 300;
+  padding-inline: max(5.8vw, 1.25rem);
+}
+
+.garden[lang="zh-CN"] {
+  font-family: "Noto Serif SC", "Songti SC", STSong, SimSun, "Source Han Serif SC", Georgia, serif;
+  letter-spacing: .05em;
+}
+
+.garden [lang="ja"] {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", "Songti SC", SimSun, serif;
+}
+
+.garden :is(h1,h2,h3) {
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: .04em;
+  line-height: 1.32;
+}
+
+.garden :is(a,button) {
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  text-underline-offset: .36em;
+}
+
+.garden button:disabled {
+  cursor: default;
+  opacity: .56;
+}
+
+.garden :focus-visible {
+  outline: 2px solid var(--stone);
+  outline-offset: 4px;
+}
+
+.garden :is(a,button:enabled):active {
+  background-color: rgb(138 154 123 / 20%);
+}
+
+.garden section {
+  scroll-margin-block-start: 4svh;
+}
+
+.garden .place {
+  font-size: clamp(1.85rem, 3.1vw, 2.8rem);
+}
+
+.prose {
+  font-size: clamp(1.0625rem, 1.45vw, 1.24rem);
+  line-height: 1.9;
+  max-width: 38ch;
+  text-wrap: pretty;
+}
+
+.inscription {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  margin-bottom: 1.6rem;
+  font-size: .93rem;
+  letter-spacing: .22em;
+  color: #586450;
+}
+
+.inscription [lang="ja"] {
+  font-size: 1.36rem;
+  letter-spacing: .32em;
+  border-right: var(--rule);
+  padding-inline-end: .8rem;
+}
+
+.action, .choice, .seasons button {
+  padding: .5rem .125rem;
+  gap: .65rem;
+  border-bottom: 1px solid transparent;
+}
+
+.action {
+  border-bottom-color: #8a9a7b;
+  letter-spacing: .05em;
+}
+
+.choice[aria-pressed="true"], .seasons [aria-pressed="true"] {
+  border-bottom-color: var(--stone);
+}
+
+.study, .plan, .path, .seat, .book {
+  max-width: 68rem;
+  margin-inline: auto;
+  margin-block-start: var(--interval);
+}
+
+.study {
+  max-width: 60rem;
+}
+
+.plan, .book {
+  padding-block-start: clamp(3.25rem, 6vw, 5rem);
+  border-top: var(--rule);
+}
+
+.seasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(.65rem, 2.2vw, 2.25rem);
+}
+
+.seasons button {
+  flex-direction: column;
+  font-size: .875rem;
+  min-width: 44px;
+}
+
+.seasons [lang="ja"] {
+  font-size: 1.5rem;
+}
+
+.pin {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+}
+
+.pin span {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--stone);
+  width: clamp(1.9rem, 2.8vw, 2.4rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  font-size: .875rem;
+  letter-spacing: .06em;
+}
+
+.pin[aria-pressed="true"] span {
+  background: var(--stone);
+  color: var(--paper);
+  outline: 1px solid var(--stone);
+  outline-offset: 3px;
+}
+
+.path, .seat {
+  display: grid;
+  align-items: center;
+  gap: 2.4rem 10%;
+}
+
+.path > svg {
+  max-width: 32rem;
+  justify-self: end;
+}
+
+.pond {
+  margin-block-start: var(--interval);
+  padding-top: 1.5rem;
+}
+
+.pond > svg {
+  margin-block: 2.5rem;
+}
+
+.seat {
+  padding-block: clamp(2.5rem, 4vw, 4rem);
+  border-block: var(--rule);
+}
+
+.seat > svg {
+  max-width: 32rem;
+}
+
+.book {
+  border: 0;
+  padding-block: 0 var(--interval);
+  max-width: 60rem;
+  display: grid;
+  gap: 2rem 8%;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.print {
+  height: 9rem;
+  width: 100%;
+  margin-block: 1.25rem;
+}
+
+.garden[data-season="spring"] {
+  --leaf: #9aa965;
+  --bud: #d9ad9c;
+  --hill: #ded6d0;
+  --turf: #aab479;
+  --bank: #cad2a9;
+}
+
+.garden[data-season="summer"] {
+  --leaf: #49604a;
+  --bud: #9ea868;
+  --hill: #b1c5ba;
+  --turf: #82915c;
+  --bank: #a2ae87;
+}
+
+.garden[data-season="winter"] {
+  --hill: #a8b9b7;
+  --turf: #e6e9e4;
+  --bank: #c3cec7;
+  --bud: #fff;
+  --snow: 1;
+  --foliage: 0;
+}
+
+.snow { opacity: var(--snow, 0); }
+.foliage { opacity: var(--foliage, 1); }
+
+@media (min-width: 1080px) {
+  .path .place { position: relative; }
+  .path .inscription {
+    position: absolute;
+    right: calc(100% + 2rem);
+    top: .35rem;
+    flex-direction: column;
+  }
+  .path .inscription [lang="ja"] {
+    writing-mode: vertical-rl;
+    border: none;
+    border-bottom: var(--rule);
+    font-size: 1.85rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .path { grid-template-columns: 1.15fr 1fr; }
+  .seat { grid-template-columns: 1fr 1.15fr; }
+  .seat > svg { grid-area: 1 / 2; }
+  .book { grid-template-columns: 1fr 1.4fr; }
+}
+
+@media (max-width: 767px) {
+  .garden nav { column-gap: clamp(.75rem, 4vw, 1.25rem); }
+  .pond > svg {
+    width: calc(100% + 2 * max(5.8vw, 1.25rem));
+    margin-inline: min(-5.8vw, -1.25rem);
+    margin-block: 1.5rem;
+  }
+  .path > svg { justify-self: center; }
+  .seat > svg { max-width: min(32rem, 39svh); justify-self: center; }
+  .seat { gap: 1rem; }
+  .seat .inscription { margin-bottom: .7rem; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .garden :is(a,button:enabled):hover {
+    background-color: rgb(138 154 123 / 10%);
+    border-bottom-color: #718367;
+  }
+  .garden :is(nav,footer,header) a:hover { text-decoration: underline; }
+  .garden .pin:enabled:hover { background-color: transparent; }
+  .pin:hover span { outline: 1px solid #718367; outline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garden :is(a,button,select,input,textarea), .pin span {
+    transition: border-color .7s ease-in-out, color .7s ease-in-out, background-color .7s ease-in-out;
+  }
+  .garden :is(a,button):active { transition: none; }
+  .garden :is(path,stop,circle,use), .lines, .foliage {
+    transition: fill 1s ease-in-out, stop-color 1s ease-in-out, opacity 1s ease-in-out;
+  }
+}
+
+.garden dialog {
+  overflow: auto;
+  overscroll-behavior: contain;
+}

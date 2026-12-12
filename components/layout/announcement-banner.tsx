@@ -34,6 +34,7 @@ export function AnnouncementBanner({
       : announcements.en
     : null;
   const isIsolatedSurface =
+    /\/styles\/[^/]+\/showcase\/?$/.test(pathname) ||
     pathname.includes("/admin") ||
     pathname.startsWith("/validation/") ||
     pathname.startsWith("/workspace");

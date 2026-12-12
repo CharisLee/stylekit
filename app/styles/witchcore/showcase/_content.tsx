@@ -1,198 +1,418 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { LocalizedLink as Link } from "@/components/i18n/localized-link";
 import { useI18n } from "@/lib/i18n/context";
 import { AlmanacDial, moonPath } from "@/lib/style-preview/styles/witchcore";
+import { Arrow, Bookplate, Chart, Crest, Eye, Frontispiece, Moon } from "./_sky";
+import { days, digits, night, numerals, observations, phaseName, phaseOf, plates, stations } from "./_readings";
+import s from "./nightjar.module.css";
 
-const phases = [
-  ["New", "Moon", "新月", "The well has gone dark. A single cricket marks the rhythm of the rope.", "井口一片漆黑，只有一只蟋蟀在为井绳打着拍子。"],
-  ["Waxing", "Crescent", "蛾眉月", "A sliver of light catches on the spindle. The first silk thread is almost invisible.", "一线月光缠住纺锤，第一根丝线细得几乎看不见。"],
-  ["First", "Quarter", "上弦月", "Half the orchard lies in ink. The white moths keep to the other half.", "半座果园浸在墨中，白蛾只在另一半飞舞。"],
-  ["Waxing", "Gibbous", "盈凸月", "Fine gold gathers on the wings of the silk moth. By the well, jasmine opens one flower at a time.", "蚕蛾的翅上积起细金。井边的茉莉，一朵接一朵地开了。"],
-  ["Full", "Moon", "满月", "The well holds a second moon. A falling petal breaks it into rings.", "井里还住着一轮月。一片花瓣落下，把它分成许多圆环。"],
-  ["Waning", "Gibbous", "亏凸月", "On the far wall, the pear tree’s shadow has lost a branch. Look for it in the water.", "远墙上，梨树的影子少了一枝。不妨去水里找找。"],
-  ["Last", "Quarter", "下弦月", "A pale seam divides the roof. Below it, the nightjar folds a wing.", "一道淡色的缝分开屋顶。屋檐下，夜鹰收起一只翅膀。"],
-  ["Waning", "Crescent", "残月", "The last silver shaving slips behind the hill. A thread still trails from the spindle.", "最后一片银屑滑到山后，纺锤上还垂着一缕丝。"],
+type Entry = { card: number; line: number | null; text: string };
+type Leaf = { saved?: Entry; draft?: Entry };
+type Journal = Partial<Record<number, Leaf>>;
+type SelectNight = (index: number) => void;
+type Position = { index: number; from: number; rotation: number; backward: boolean };
+
+const blank: Entry = { card: 0, line: null, text: "" };
+const opening: Position = { index: 10, from: 10, rotation: 10, backward: false };
+const chapters = [
+  ["ritual", "Lunar dial", "月盘"], ["chart", "Sky chart", "星图"],
+  ["engravings", "Engravings", "版画"], ["grimoire", "Field journal", "手记"],
 ];
 
-const arcana = [
-  ["XVIII", "The Moon", "月亮", "Which detail changed when you looked twice?", "再看一眼，哪处细节变了？"],
-  ["XVII", "The Star", "星星", "What small thing would you carry into the next cycle?", "你愿意带哪件小东西走入下一个月轮？"],
-  ["XVI", "The Tower", "高塔", "What would the garden look like without its walls?", "若撤去围墙，花园会是什么模样？"],
-];
-
-const days = Array.from({ length: 28 }, (_, i) => i);
-const gilded = "text-xs font-semibold uppercase tracking-[.18em] text-[#e0bc7b]";
-const link = "inline-flex min-h-11 items-center text-[#e3ceb0] underline decoration-[#a68959] underline-offset-4 hover:text-[#fff0c8]";
-
-function phaseOf(index: number) {
-  return phases[Math.floor(index / 7) * 2 + (index % 7 ? 1 : 0)];
+function hasDraft(leaf?: Leaf) {
+  return leaf?.draft && (leaf.saved || leaf.draft.text.trim() || leaf.draft.line !== null);
 }
 
-function Bookplate({ card }: { card: number }) {
+function status(leaf: Leaf | undefined, zh: boolean) {
+  if (hasDraft(leaf)) return leaf?.saved ? (zh ? "修改未保存" : "Unsaved edits") : (zh ? "草稿" : "Draft");
+  return leaf?.saved ? (zh ? "已保存" : "Saved") : "";
+}
+
+const Navigation = memo(function Navigation({ zh }: { zh: boolean }) {
+  const [active, setActive] = useState("cover");
+  useEffect(() => {
+    const sections = ["cover", ...chapters.map(([anchor]) => anchor), "components"];
+    let observer: IntersectionObserver;
+    function watch() {
+      observer?.disconnect();
+      const inset = Math.max(0, innerHeight - 120);
+      observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id);
+      }, { rootMargin: `-80px 0px -${inset}px` });
+      for (const id of sections) {
+        const section = document.getElementById(id);
+        if (section) observer.observe(section);
+      }
+    }
+    watch();
+    window.addEventListener("resize", watch);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", watch);
+    };
+  }, []);
+
   return (
-    <svg aria-hidden="true" viewBox="0 0 180 250" fill="none" stroke="#d4b275" className="mx-auto w-32 sm:w-44">
-      <path fill="#271931" d="M3 3h174v244H3z" />
-      <path d="M11 237V89a79 79 0 0 1 158 0v148zM11 200h158M23 200v-99a67 67 0 0 1 134 0v99" />
-      <circle cx="90" cy="115" r="58" strokeDasharray="2 5" />
-      {card === 0 && <path fill="#f2daad" d="M99 68a48 48 0 1 0 36 68Q74 151 99 68" />}
-      {card === 1 && <path fill="#efc382" d="M90 57l7 40 25-16-16 26 37 8-37 7 16 26-25-17-7 42-7-42-25 17 16-26-37-7 37-8-16-26 25 16z" />}
-      {card === 2 && (
-        <g fill="#473762">
-          <path d="M57 200l11-88-9-9V87h12v8h12v-8h14v8h12v-8h12v16l-9 9 11 88z" />
-          <path d="M68 112h44M66 124h48M86 151v-12a4 4 0 0 1 8 0v12zM81 200v-20a9 9 0 0 1 18 0v20M124 37L96 65h10L86 91" />
-        </g>
-      )}
-      <path d="M16 199q23-14 43-11t45-4 60 15M16 191q20-20 46-12m59 3q23-5 43 8" />
-      <text x="90" y="226" fontFamily="serif" fontSize="19" letterSpacing="4" textAnchor="middle" fill="#f6e0af" stroke="none">{arcana[card][0]}</text>
-    </svg>
+    <header className={s.header}>
+      <a className={s.brand} href="#cover" aria-label={zh ? "夜鹰月历封面" : "Nightjar cover"}>
+        <Eye /><span>{zh ? "夜鹰月历" : "Nightjar"}</span>
+      </a>
+      <nav aria-label={zh ? "章节" : "Chapters"}>
+        {chapters.map(([anchor, en, cn], i) => (
+          <a key={anchor} href={`#${anchor}`} aria-current={active === anchor ? "location" : undefined}>
+            <span>{numerals[i]}</span> {zh ? cn : en}
+          </a>
+        ))}
+      </nav>
+      <Link className={s.guide} href="/styles/witchcore">{zh ? "风格指南" : "Style guide"}<Arrow /></Link>
+    </header>
+  );
+});
+
+const Cover = memo(function Cover({ zh }: { zh: boolean }) {
+  return (
+    <section id="cover" className={s.cover}>
+      <Frontispiece />
+      <div className={s.titlePage}>
+        <Crest />
+        <p className={s.kicker}>{zh ? "果园夜话 · 二十八夜" : "Twenty-eight nights in the orchard"}</p>
+        <h1>{zh ? "夜鹰" : "Nightjar"}<br /><i>{zh ? "月历" : "Almanac"}</i></h1>
+        <p>{zh ? "一册虚构的月相故事，留出一半给你的手记。" : "A fictional moon cycle, with room for your field notes."}</p>
+        <a className={s.seal} href="#ritual">{zh ? "翻开月历" : "Open the almanac"}<Arrow /></a>
+      </div>
+    </section>
+  );
+});
+
+function TurnNight({ index, choose, zh }: { index: number; choose: SelectNight; zh: boolean }) {
+  return (
+    <div className={s.turnNight}>
+      <button type="button" onClick={() => choose((index + 27) % 28)}><Arrow back />{zh ? "前一夜" : "Previous night"}</button>
+      <span className={s.lozenge} />
+      <button type="button" onClick={() => choose((index + 1) % 28)}>{zh ? "后一夜" : "Next night"}<Arrow /></button>
+    </div>
   );
 }
 
-export default function ShowcaseContent() {
-  const zh = useI18n().locale === "zh";
-  const [index, setIndex] = useState(10);
-  const [card, setCard] = useState(0);
-  const [specimen, setSpecimen] = useState<"button" | "card" | "input">("button");
-  const [notes, setNotes] = useState<Record<number, string>>({});
+const Dial = memo(function Dial({ position, choose, zh }: { position: Position; choose: SelectNight; zh: boolean }) {
+  const { index, from, rotation, backward } = position;
   const phase = phaseOf(index);
-  const night = (day: number) => zh ? `第 ${day + 1} 夜` : `Night ${String(day + 1).padStart(2, "0")}`;
+  const lines = observations[index];
+  return (
+    <div className={s.dialSpread}>
+      <div className={s.dial}>
+        <AlmanacDial index={index} />
+        <svg aria-hidden="true" className={s.needle} viewBox="-250 -250 500 500" fill="#ffdc99" style={{ transform: `rotate(${rotation * 360 / 28}deg)` }}>
+          <path d="M0-248l5 15-5 9-5-9Z" />
+          <path fill="none" stroke="#e7bc6f" d="M-42-221Q0-230 42-221m-63-5Q0-230 21-226" />
+        </svg>
+        {from !== index && (
+          <svg aria-hidden="true" key={rotation} viewBox="-250 -250 500 500" className={s.eclipse} data-backward={backward}>
+            <circle r="99" fill="#322744" />
+            <path d={moonPath(from)} fill="#f8e4b2" />
+          </svg>
+        )}
+      </div>
+      <div className={s.reading}>
+        <div aria-live="polite" aria-atomic="true">
+          <p className={s.kicker}>{night(index, zh)} &nbsp; / &nbsp; 28</p>
+          <div key={index} className={s.unfold} data-backward={backward}>
+            <h2>{zh ? phase[2] : <>{phase[0]}<br /><i>{phase[1]}</i></>}</h2>
+            <p>{lines[zh ? 2 : 0]}{!zh && " "}{lines[zh ? 3 : 1]}</p>
+          </div>
+        </div>
+        <TurnNight index={index} choose={choose} zh={zh} />
+        <a className={s.link} href="#grimoire">{zh ? "翻到这一夜的手记" : "Open this night’s journal"}<Arrow /></a>
+      </div>
+    </div>
+  );
+});
+
+function Register({ index, journal, choose, zh }: { index: number; journal: Journal; choose: SelectNight; zh: boolean }) {
+  return (
+    <div id="cycle" className={s.register}>
+      <div className={s.row}>
+        <h3>{zh ? "选一夜" : "Choose a night"}</h3>
+        <div className={s.legend}>
+          <span className={s.lozenge} />{zh ? "所选夜次" : "Selected"}
+          <span className={s.draftMark} />{zh ? "草稿" : "Draft"}
+          <span className={s.savedMark} />{zh ? "已保存" : "Saved"}
+        </div>
+      </div>
+      <div className={s.calendar}>
+        {days.map((day) => {
+          const leaf = journal[day];
+          const state = status(leaf, zh);
+          return (
+            <button type="button" key={day} onClick={() => choose(day)} aria-pressed={day === index}
+              aria-label={`${night(day, zh)} · ${phaseName(day, zh)}${state ? ` · ${state}` : ""}`}>
+              <Moon day={day} />{digits(day)}
+              {state && <span className={hasDraft(leaf) ? s.draftMark : s.savedMark} />}
+            </button>
+          );
+        })}
+      </div>
+      <div className={s.row}>
+        <p className={s.fine} aria-live="polite">{night(index, zh)} · {phaseName(index, zh)} · {stations[Math.floor(index / 7)].name[zh ? 1 : 0]}</p>
+        <a className={s.link} href="#chart">{zh ? "在星图中找这一夜" : "Find it on the sky chart"}<Arrow /></a>
+      </div>
+    </div>
+  );
+}
+
+const Atlas = memo(function Atlas({ index, choose, zh }: { index: number; choose: SelectNight; zh: boolean }) {
+  const quarter = Math.floor(index / 7);
+  const station = stations[quarter];
+  return (
+    <section className={s.section} id="chart">
+      <h2 className={s.rule}>II &nbsp; {zh ? "园中星图" : "The orchard sky chart"}</h2>
+      <div className={s.skySpread}>
+        <div>
+          <Chart active={quarter} choose={choose} zh={zh} />
+          <p className={s.fine}>{zh ? "点一幅星象，翻到它所守的第一夜。" : "Choose a constellation to turn to its first night."}</p>
+        </div>
+        <div>
+          <div aria-live="polite" aria-atomic="true">
+            <p className={s.kicker}>{zh ? "第" : "Nights"} {digits(quarter * 7)}–{digits(quarter * 7 + 6)}{zh && " 夜"}</p>
+            <div key={quarter} className={s.unfold}>
+              <h3>{station.name[zh ? 1 : 0]}</h3>
+              <p>{station.text[zh ? 1 : 0]}</p>
+            </div>
+          </div>
+          <a href="#ritual" className={s.link}><Moon day={index} />{night(index, zh)} · {phaseName(index, zh)}<Arrow /></a>
+        </div>
+      </div>
+    </section>
+  );
+});
+
+function Engravings({ card, select, index, zh }: { card: number; select: (card: number) => void; index: number; zh: boolean }) {
+  const plate = plates[card];
+  const lang = zh ? 1 : 0;
+  return (
+    <section id="engravings" className={s.section}>
+      <h2 className={s.rule}>III &nbsp; {zh ? "选一幅版画" : "Choose an engraving"}</h2>
+      <div className={s.plateOptions}>
+        {plates.map((item, i) => (
+          <button type="button" key={item.numeral} aria-pressed={i === card} onClick={() => select(i)}>{item.name[lang]}</button>
+        ))}
+      </div>
+      <div className={s.plateSpread}>
+        <figure className={s.copper}>
+          <div key={card}><Bookplate card={card} /></div>
+        </figure>
+        <div>
+          <div aria-live="polite" aria-atomic="true">
+            <p className={s.kicker}>{night(index, zh)} &nbsp; / &nbsp; {plate.numeral} · {plate.name[lang]}</p>
+            <div key={card} className={s.unfold}>
+              <h3>{plate.title[lang]}</h3>
+              <p>{plate.reading[lang]}</p>
+              <blockquote>{plate.prompt[lang]}</blockquote>
+            </div>
+          </div>
+          <a className={s.seal} href="#grimoire">{zh ? "带着这幅画写手记" : "Write with this plate"}<Arrow /></a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type BookProps = {
+  position: Position;
+  entry: Entry;
+  leaf?: Leaf;
+  change: (leaf: Leaf) => void;
+  choose: SelectNight;
+  zh: boolean;
+};
+
+function Book({ position, entry, leaf, change, choose, zh }: BookProps) {
+  const { index, backward } = position;
+  const [pendingDelete, setPendingDelete] = useState<Position>();
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const saved = leaf?.saved;
+  const reading = !!saved && !leaf?.draft;
+  const plate = plates[entry.card];
+  const text = observations[index];
+  const lang = zh ? 1 : 0;
+  const state = status(leaf, zh);
+
+  function edit(draft: Entry) {
+    change({ saved, draft });
+    setPendingDelete(undefined);
+  }
 
   return (
-    <main className="min-h-screen bg-[#0d0b14] bg-[radial-gradient(ellipse_at_27%_18%,#4a194282,transparent_53%)] text-[#f5e7cf] [&_button]:cursor-pointer [&_button]:touch-manipulation [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#ffe0a6]"
-      style={{ fontFamily: "'Cormorant Garamond', Georgia, 'Songti SC', serif" }}>
-      <div className="mx-auto max-w-[1152px] px-4 sm:px-10">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-[#c9a74e]/45 py-4 sm:py-6">
-          <h1 className="flex items-center gap-3 text-xl tracking-wide sm:text-2xl">
-            <svg aria-hidden="true" viewBox="0 0 45 48" className="w-9 fill-none stroke-[#e0bc7b]">
-              <path d="M2 24Q23 2 43 24Q23 46 2 24ZM22 3v11M7 8l6 8m25-8-6 8M22 34v11M7 40l6-8m25 8-6-8" />
-              <circle cx="22.5" cy="24" r="9" /><circle cx="22.5" cy="24" r="3" fill="#e0bc7b" />
-            </svg>
-            {zh ? "夜鹰月历" : "Nightjar Almanac"}
-          </h1>
-          <nav className="flex flex-wrap gap-x-4 text-sm sm:gap-x-6 sm:text-base">
-            <a className={link} href="#cycle">{zh ? "月轮" : "Cycle"}</a>
-            <a className={link} href="#grimoire">{zh ? "手记" : "Field notes"}</a>
-            <a className={link} href="#components">{zh ? "印记" : "Colophon"}</a>
-            <Link className={link} href="/styles/witchcore">{zh ? "风格指南" : "Style guide"}</Link>
+    <div className={s.book} data-backward={backward}>
+      <div className={s.verso}>
+        <a href="#cycle" className={s.pageNumber}><Moon day={index} />{night(index, zh)} · {phaseName(index, zh)}</a>
+        <h3>{stations[Math.floor(index / 7)].name[lang]}</h3>
+        <p className={s.fine}>{reading ? (zh ? "所读段落" : "From the almanac") : (zh ? "选一句加上旁注，再点一次取消。" : "Mark a line to annotate. Select it again to unmark.")}</p>
+        <div className={s.lines}>
+          {[0, 1].map((line) => (
+            <button key={line} type="button" aria-pressed={entry.line === line} disabled={reading}
+              onClick={() => edit({ ...entry, line: line === entry.line ? null : line })}>
+              {text[lang * 2 + line]}
+            </button>
+          ))}
+        </div>
+        <a className={s.link} href="#engravings">{plate.numeral} · {plate.name[lang]}<Arrow /></a>
+        <blockquote>{plate.prompt[lang]}</blockquote>
+      </div>
+      <div className={s.recto}>
+        <div className={s.row}>
+          <label htmlFor="inscription">{zh ? "夜间手记" : "Field notes"}</label>
+          <span className={s.state} role="status">{state || (zh ? "空白页" : "Blank page")}</span>
+        </div>
+        <textarea id="inscription" rows={6} maxLength={500} ref={editor} value={entry.text} readOnly={reading}
+          aria-describedby="storage" onChange={(e) => edit({ ...entry, text: e.target.value })}
+          placeholder={zh ? "记下所见……" : "What did you notice?"} />
+        <div className={s.row}>
+          <span className={s.fine}>{entry.line === null ? plate.name[lang] : (zh ? `第 ${entry.line + 1} 句旁注` : `On line ${entry.line + 1}`)}</span>
+          <span className={s.fine}>{entry.text.length} / 500</span>
+        </div>
+        {reading ? (
+          <div className={s.actions}>
+            {pendingDelete === position ? (
+              <>
+                <p role="alert">{zh ? `删除${night(index, zh)}的手记和旁注？` : `Delete the note and mark for ${night(index, zh)}?`}</p>
+                <button type="button" className={s.seal} onClick={() => setPendingDelete(undefined)}>{zh ? "取消" : "Cancel"}</button>
+                <button type="button" className={s.link} onClick={() => { change({}); setPendingDelete(undefined); }}>{zh ? "确认删除" : "Confirm delete"}</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={s.seal} onClick={() => { edit(entry); editor.current?.focus(); }}>{zh ? "编辑手记" : "Edit note"}</button>
+                <button type="button" className={s.link} onClick={() => setPendingDelete(position)}>{zh ? "删除" : "Delete"}</button>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className={s.actions}>
+            <button type="button" className={s.seal} disabled={!entry.text.trim()} onClick={() => change({ saved: entry })}>
+              {saved ? (zh ? "保存修改" : "Save changes") : (zh ? "保存手记" : "Save note")}
+            </button>
+            {leaf?.draft && <button type="button" className={s.link} onClick={() => change({ saved })}>
+              {saved ? (zh ? "取消修改" : "Cancel edits") : (zh ? "舍弃草稿" : "Discard draft")}
+            </button>}
+          </div>
+        )}
+        <TurnNight index={index} choose={choose} zh={zh} />
+      </div>
+    </div>
+  );
+}
+
+function Archive({ journal, choose, zh, reset }: { journal: Journal; choose: SelectNight; zh: boolean; reset: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const written = days.filter((day) => journal[day]?.saved || hasDraft(journal[day]));
+  return (
+    <div className={s.archive}>
+      <div className={s.row}>
+        <h3>{zh ? "手记索引" : "Journal index"}</h3>
+        <a className={s.link} href="#cycle">{zh ? "回到夜次表" : "Choose another night"}<Arrow /></a>
+      </div>
+      {!written.length && <p className={s.fine}>{zh ? "写下第一行，这里便会留下通往那一夜的书签。" : "Write a line to leave a bookmark here for that night."}</p>}
+      {written.map((day) => {
+        const leaf = journal[day];
+        const entry = leaf?.draft ?? leaf?.saved;
+        if (!entry) return null;
+        return (
+          <a href="#grimoire" key={day} onClick={() => choose(day)} className={s.bookmark}>
+            <span><Moon day={day} />{night(day, zh)}</span>
+            <i>{plates[entry.card].name[zh ? 1 : 0]}</i>
+            <span>{entry.text.trim() || (zh ? "已标记段落" : "Marked passage")}</span>
+            <span><b className={hasDraft(leaf) ? s.draftMark : s.savedMark} />{status(leaf, zh)}</span>
+            <Arrow />
+          </a>
+        );
+      })}
+      {written.length > 0 && (
+        <div className={s.actions}>
+          {confirm ? <>
+            <p role="alert">{zh ? "清空所有手记与草稿，回到第 11 夜？" : "Remove every saved note and draft and return to Night 11?"}</p>
+            <button type="button" className={s.link} onClick={() => setConfirm(false)}>{zh ? "保留手记" : "Keep journal"}</button>
+            <a href="#ritual" className={s.link} onClick={() => { reset(); setConfirm(false); }}>{zh ? "清空并重置" : "Erase and reset"}</a>
+          </> : <button type="button" className={s.link} onClick={() => setConfirm(true)}>{zh ? "重置月历" : "Reset almanac"}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const keyItems = [
+  ["Navigation", "翻夜键", "The long brass point moves clockwise from the dark moon. After the last crescent, the dial returns to Night 01.", "铜针从新月起顺时针走，越过最后一弯残月，便回到第一夜。", "ritual", "See the dial", "查看月盘"],
+  ["Plate", "版画", "A Roman numeral identifies the engraving bound to a note. Follow it back from the left page to reread the plate.", "每幅版画都有一个罗马数字。从手记左页点它，就能回看那幅画。", "engravings", "See the plates", "查看版画"],
+  ["Writing field", "书写栏", "An open diamond keeps your place in a draft. Save the note to fill it with green and bind the marked line to the page.", "空心菱形标出草稿。保存后菱形填为浅绿，所选的句子也随手记一同装订。", "grimoire", "See the writing field", "查看书写栏"],
+];
+
+const Colophon = memo(function Colophon({ zh }: { zh: boolean }) {
+  const [selected, setSelected] = useState(0);
+  const item = keyItems[selected];
+  return (
+    <section id="components" className={s.colophon}>
+      <Eye />
+      <h2>{zh ? "月历印记" : "Colophon"}</h2>
+      <p>{zh ? "夜鹰月历中的月相、星座与版画皆为虚构，只供阅读和写作，并非天文预报或占卜。" : "The moons, constellations and plates of Nightjar are fiction. Read them as writing prompts, not predictions or an ephemeris."}</p>
+      <div className={s.plateOptions}>
+        {keyItems.map(([en, cn], i) => <button key={en} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}>{zh ? cn : en}</button>)}
+      </div>
+      <p className={s.fine} aria-live="polite">{item[zh ? 3 : 2]} <a className={s.link} href={`#${item[4]}`}>{item[zh ? 6 : 5]}</a></p>
+    </section>
+  );
+});
+
+export default function ShowcaseContent() {
+  const zh = useI18n().locale === "zh";
+  const [position, setPosition] = useState(opening);
+  const [journal, setJournal] = useState<Journal>({});
+  const { index } = position;
+  const leaf = journal[index];
+  const entry = leaf?.draft ?? leaf?.saved ?? blank;
+
+  const choose = useCallback((index: number) => {
+    setPosition((current) => {
+      if (current.index === index) return current;
+      // Keep the hand on the short arc, including the 28 ↔ 01 seam.
+      const distance = index - current.index;
+      const step = Math.abs(distance) > 14 ? distance - Math.sign(distance) * 28 : distance;
+      return { index, from: current.index, rotation: current.rotation + step, backward: step < 0 };
+    });
+  }, []);
+
+  function change(value: Leaf) {
+    setJournal((pages) => ({ ...pages, [index]: value }));
+  }
+
+  return (
+    <main className={s.almanac} lang={zh ? "zh-CN" : "en"}>
+      <Navigation zh={zh} />
+      <Cover zh={zh} />
+      <div className={s.volume}>
+        <section id="ritual" className={s.section}>
+          <p className={s.rule}>I &nbsp; {zh ? "二十八夜月盘" : "The lunar dial"}</p>
+          <Dial position={position} choose={choose} zh={zh} />
+          <Register index={index} journal={journal} choose={choose} zh={zh} />
+        </section>
+        <Atlas index={index} choose={choose} zh={zh} />
+        <Engravings card={entry.card} index={index} zh={zh} select={(card) => {
+          if (card !== entry.card) change({ saved: leaf?.saved, draft: { ...entry, card } });
+        }} />
+        <section className={s.section} id="grimoire">
+          <h2 className={s.rule}>IV &nbsp; {zh ? "夜间手记" : "Field journal"}</h2>
+          <p id="storage" className={s.fine}>{zh ? "每夜各有一页。草稿和已保存的手记仅留在此页，刷新或离开即清空。" : "One page per night. Drafts and saved entries stay here only until you leave or reload."}</p>
+          <Book position={position} entry={entry} leaf={leaf} change={change} choose={choose} zh={zh} />
+          <Archive journal={journal} choose={choose} zh={zh} reset={() => { setJournal({}); setPosition(opening); }} />
+        </section>
+        <Colophon zh={zh} />
+        <footer className={s.footer}>
+          <a href="#ritual" className={s.link}>{zh ? "回到月盘" : "Return to the dial"}</a>
+          <nav>
+            <Link href="/styles/witchcore" className={s.link}>{zh ? "风格指南" : "Style guide"}</Link>
+            <Link href="/styles" className={s.link}>{zh ? "风格目录" : "All styles"}</Link>
+            <Link href="/" className={s.link}>StyleKit</Link>
           </nav>
-        </header>
-
-        <section id="ritual" className="grid items-center gap-4 py-5 sm:py-10 md:grid-cols-[1.1fr_1fr] md:gap-8">
-          <div className="relative mx-auto aspect-square w-full max-w-[min(70vw,350px)] md:max-w-none">
-            <svg aria-hidden="true" className="absolute inset-0 size-full" viewBox="0 0 500 500" fill="#ffe8b5">
-              <path d="M8 114L43 72l66 12 25-49M364 421l51 13 16-49 46 22" fill="none" stroke="#c9a74e" strokeOpacity=".5" />
-              {[[8,114],[43,72],[109,84],[134,35],[364,421],[415,434],[431,385],[477,407]].map(([x,y]) => (
-                <circle key={x} cx={x} cy={y} r="3" />
-              ))}
-              {days.map((i) => <circle key={i} cx={(i * 173 + 26) % 500} cy={(i * i * 18 + 52) % 500} r={i % 3 ? 1 : 1.8} />)}
-            </svg>
-            <div className="absolute inset-0"><AlmanacDial index={index} /></div>
-          </div>
-          <div className="text-center md:text-left">
-            <div aria-live="polite" aria-atomic="true">
-              <p className={gilded}>{night(index)} &nbsp; / &nbsp; {zh ? "共 28 夜" : "28"}</p>
-              <h2 className="my-4 text-[clamp(3.5rem,7.5vw,6rem)] leading-[.97] tracking-[-.04em] text-[#faeacb] sm:my-6">
-                {zh ? phase[2] : <>{phase[0]}<br /><i className="text-[#dfbd81]">{phase[1]}</i></>}
-              </h2>
-            </div>
-            <p className="mx-auto min-h-20 max-w-sm text-lg leading-relaxed text-[#e5d9eb] sm:text-xl md:mx-0">{phase[zh ? 4 : 3]}</p>
-            <div className="mx-auto mt-5 flex max-w-sm items-center justify-between border-y border-[#c9a74e]/40 py-1 md:mx-0">
-              <button type="button" className="flex min-h-11 items-center gap-2 px-1 hover:text-[#ffcf7c]" onClick={() => setIndex((index + 27) % 28)}>
-                <svg aria-hidden="true" viewBox="0 0 28 12" className="w-6 fill-none stroke-current"><path d="M27 6H1l6-5M1 6l6 5" /></svg>
-                {zh ? "前一夜" : "Previous night"}
-              </button>
-              <span aria-hidden="true" className="size-2 rotate-45 bg-[#d7ad69]" />
-              <button type="button" className="flex min-h-11 items-center gap-2 px-1 hover:text-[#ffcf7c]" onClick={() => setIndex((index + 1) % 28)}>
-                {zh ? "后一夜" : "Next night"}
-                <svg aria-hidden="true" viewBox="0 0 28 12" className="w-6 fill-none stroke-current"><path d="M1 6h26l-6-5m6 5-6 5" /></svg>
-              </button>
-            </div>
-            <p className="mt-4 text-sm text-[#c5b5d0] italic">{zh ? "虚构的二十八夜，并非天文预报。" : "An imagined cycle of 28 nights, not an ephemeris."}</p>
-          </div>
-        </section>
-
-        <section id="cycle" className="scroll-mt-4 border-t border-[#c9a74e]/40 pt-6">
-          <h2 className={gilded}>{zh ? "一 · 选一夜" : "I. Choose a night"}</h2>
-          <div className="mt-4 grid grid-cols-7 sm:grid-cols-14">
-            {days.map((day) => {
-              const label = phaseOf(day);
-              return (
-                <button type="button" key={day} onClick={() => setIndex(day)} aria-pressed={day === index}
-                  aria-label={`${night(day)} · ${zh ? label[2] : `${label[0]} ${label[1]}`}${notes[day]?.trim() ? (zh ? "，有手记" : ", has a note") : ""}`}
-                  className="relative flex min-h-20 flex-col items-center justify-center gap-2 border-y border-[#c9a74e]/20 text-base text-[#dcc9dc] tabular-nums hover:bg-[#7b68ae]/20 aria-pressed:border-[#e2bd7a] aria-pressed:bg-[#c9a74e]/15 aria-pressed:font-bold aria-pressed:text-[#ffdd99]">
-                  <svg aria-hidden="true" viewBox="-112 -112 224 224" className="size-6 sm:size-7">
-                    <circle r="100" fill="#342342" stroke="#bc9b79" strokeWidth="7" />
-                    <path d={moonPath(day)} fill="#f2daa5" />
-                  </svg>
-                  {String(day + 1).padStart(2, "0")}
-                  {notes[day]?.trim() && <span className="absolute top-1.5 right-1 size-1.5 rotate-45 bg-[#b9ddac]" />}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section id="grimoire" className="my-14 grid scroll-mt-8 gap-8 md:grid-cols-[1fr_1.05fr] md:gap-16">
-          <div>
-            <h2 className={gilded}>{zh ? "二 · 选一张牌" : "II. Choose an engraving"}</h2>
-            <div className="mt-4 flex flex-wrap gap-x-6">
-              {arcana.map((item, i) => (
-                <button key={item[0]} type="button" onClick={() => setCard(i)} aria-pressed={card === i}
-                  className="min-h-11 border-b border-transparent text-lg text-[#d3c0d8] hover:text-[#fff0c8] aria-pressed:border-[#e0bc7b] aria-pressed:text-[#e0bc7b]">
-                  {item[zh ? 2 : 1]}
-                </button>
-              ))}
-            </div>
-            <div className="mt-6 grid grid-cols-[auto_1fr] items-center gap-5 sm:gap-8">
-              <Bookplate card={card} />
-              <blockquote aria-live="polite" className="text-xl leading-snug text-[#e9d7b8] italic sm:text-2xl">{arcana[card][zh ? 4 : 3]}</blockquote>
-            </div>
-          </div>
-          <div>
-            <h2 className={gilded}>{zh ? "三 · 夜间手记" : "III. Field notes"}</h2>
-            <label htmlFor="inscription" className="my-5 block text-2xl text-[#ffedcc]">{night(index)} / {zh ? phase[2] : `${phase[0]} ${phase[1]}`}</label>
-            <textarea id="inscription" rows={5} maxLength={500} value={notes[index] ?? ""}
-              onChange={(e) => setNotes({ ...notes, [index]: e.target.value })}
-              placeholder={zh ? "记下所见……" : "What did you notice?"}
-              className="w-full resize-y border-y border-[#c9a74e]/50 bg-[repeating-linear-gradient(transparent_0_31px,#b499c638_31px_32px)] px-2 text-lg leading-8 placeholder:text-[#aa9ab4]" />
-            <p className="mt-3 text-base leading-relaxed text-[#cbb9d8]">
-              {zh ? "菱形标出写过手记的夜晚。手记仅在此页保留，刷新即清除。" : "A diamond marks nights with notes. Entries stay on this page until you reload."}
-            </p>
-          </div>
-        </section>
-        <section id="components" className="mb-12 grid gap-6 border-t border-[#c9a74e]/40 pt-7 md:grid-cols-2 md:gap-16">
-          <div>
-            <h2 className={gilded}>{zh ? "四 · 版式印记" : "IV. Colophon"}</h2>
-            <div className="my-3 flex gap-5">
-              {(["button", "card", "input"] as const).map((item, i) => (
-                <button key={item} type="button" onClick={() => setSpecimen(item)} aria-pressed={specimen === item}
-                  className="min-h-11 border-b border-transparent text-lg text-[#d3c0d8] hover:text-[#fff0c8] aria-pressed:border-[#e0bc7b] aria-pressed:text-[#e0bc7b]">
-                  {(zh ? ["翻夜键", "版画", "书写栏"] : ["Navigation", "Plate", "Writing field"])[i]}
-                </button>
-              ))}
-            </div>
-            <div aria-live="polite" className="max-w-md text-lg leading-relaxed text-[#e5d9eb]">
-              {specimen === "button" && <p>{zh ? "箭头标示方向，两条细金线间留出指尖宽的空间。" : "Arrowheads show direction. Leave a fingertip of space between the two brass rules."} <a href="#ritual" className={link}>{zh ? "查看翻夜键" : "See the dial"}</a></p>}
-              {specimen === "card" && <p>{zh ? "双拱框收住单幅线刻，罗马数字独占底栏。" : "A double arch holds one engraving. Reserve the foot of the plate for its Roman numeral."} <a href="#grimoire" className={link}>{zh ? "查看版画" : "See the plates"}</a></p>}
-              {specimen === "input" && <p>{zh ? "行距与浅紫纸线同为 32px，每夜的笔记独立存放。" : "Match the line height to the 32px lavender ruling. Each night has a separate leaf."} <a href="#inscription" className={link}>{zh ? "查看书写栏" : "See the writing field"}</a></p>}
-            </div>
-          </div>
-          <div>
-            <p id="typography" className="text-2xl">{zh ? "宋体正文，浅金题签" : <>Roman text, <i className="text-[#dfbd81]">italic titles</i></>}</p>
-            <dl id="palette" className="mt-5 grid grid-cols-2 gap-4">
-              {[["#f5e7cf", "Ivory", "象牙"], ["#d4af69", "Brass", "黄铜"], ["#7b68ae", "Amethyst", "紫晶"], ["#4a1942", "Mulberry", "桑紫"]].map(([color, en, cn]) => (
-                <div key={color} className="border-l-[10px] pl-3" style={{ borderColor: color }}>
-                  <dt>{zh ? cn : en}</dt><dd className="text-sm text-[#cbb9d8]">{color}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-        <footer className="flex flex-wrap justify-between gap-4 border-t border-[#c9a74e]/40 py-6">
-          <a href="#ritual" className={link}>{zh ? "回到月盘" : "Return to the dial"}</a>
-          <nav className="flex gap-6"><Link href="/styles" className={link}>{zh ? "风格目录" : "All styles"}</Link><Link href="/" className={link}>StyleKit</Link></nav>
         </footer>
       </div>
     </main>

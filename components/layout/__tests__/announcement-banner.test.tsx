@@ -69,6 +69,12 @@ describe("AnnouncementBanner", () => {
     vi.restoreAllMocks();
   });
 
+  it.each(["/styles/witchcore/showcase", "/zh/styles/zen-garden/showcase"])("keeps %s free of competing fixed headers", (path) => {
+    usePathnameMock.mockReturnValue(path);
+    render(<AnnouncementBanner announcements={{ en: enAnnouncement, zh: zhAnnouncement }} />);
+    expect(screen.queryByRole("banner")).toBeNull();
+  });
+
   it("renders the announcement body on the public banner", async () => {
     render(
       <AnnouncementBanner
