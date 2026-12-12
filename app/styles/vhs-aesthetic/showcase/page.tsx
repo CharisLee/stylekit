@@ -3,7 +3,7 @@ export const dynamic = "force-static";
 
 export const metadata = {
   title: "Coastal Video — VHS Aesthetic",
-  description: "Browse six illustrated coastal tapes, adjust tracking and mark a cue on an analogue playback simulator.",
+  description: "Browse six illustrated coastal tapes, adjust tracking and assemble a playable program of marked excerpts on an analogue deck.",
 };
 
 const ShowcaseContent = dynamicImport(() => import("./_content"), {

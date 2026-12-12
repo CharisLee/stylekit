@@ -4,7 +4,7 @@ export const dynamic = "force-static";
 
 export const metadata = {
   title: "Zen Garden Showcase",
-  description: "Compare three rake patterns around six stones, enter quiet view and compose a garden note.",
+  description: "Compare three rake patterns around six stones, choose a season and follow the garden plan to the pond, a quiet sitting and your illustrated notebook.",
 };
 
 const ShowcaseContent = dynamicImport(() => import("./_content"), {

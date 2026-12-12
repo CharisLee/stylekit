@@ -1,64 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
+import { LocalizedLink as Link } from "@/components/i18n/localized-link";
 import { useI18n } from "@/lib/i18n/context";
-
-const figures = [
-  {
-    name: "Plate III", zh: "图版三", box: "0 0 620 620",
-    note: "The first flower opened towards the glass. I turned the pot a little to see the two buds behind it.",
-    noteZh: "第一朵花朝着窗玻璃开了。我把花盆稍稍转过来，才看清它背后的两枚花苞。",
-  },
-  {
-    name: "i. Flower", zh: "i. 花", box: "43 15 355 355",
-    note: "A little pollen came away on the brush. Look past the rolled edge of the nearest petal to the cluster of golden anthers.",
-    noteZh: "笔尖沾了一点花粉。越过近处卷起的花瓣边缘，可以看到一簇金黄色的花药。",
-  },
-  {
-    name: "ii. Bud", zh: "ii. 花苞", box: "374 27 187 187",
-    note: "The upper bud is still held tight at its base. I left a sliver of paper between the overlapping scales.",
-    noteZh: "上方的花苞，基部还包得很紧。我在相叠的鳞片之间留了一线纸白。",
-  },
-  {
-    name: "iii. Leaf", zh: "iii. 叶", box: "306 314 297 297",
-    note: "The leaf felt smooth under my thumb until I ran it back from the tip. Each tiny tooth points forwards.",
-    noteZh: "指腹顺着叶片滑过，只觉光滑。若从叶尖往回摸，便触到一排朝前的细齿。",
-  },
-];
-
-const plates = [
-  {
-    number: "I", latin: "Rosa × damascena", family: "Rosaceae", zh: "大马士革玫瑰",
-    note: "Compare the leaflets in pairs along the stalk. The one at the tip has no partner.",
-    noteZh: "沿叶轴成对观察两侧小叶。顶端一片单生。",
-  },
-  {
-    number: "II", latin: "Polypodium vulgare", family: "Polypodiaceae", zh: "普通水龙骨",
-    note: "Turn the frond over. On a fertile one, round clusters of spore cases line the backs of the lobes.",
-    noteZh: "翻看能育叶片的背面，圆形孢子囊群沿裂片排列。",
-  },
-  {
-    number: "III", latin: "Camellia japonica", family: "Theaceae", zh: "山茶",
-    note: "Each leaf joins the twig on its own short stalk. Trace the small teeth along the margin in figure iii.",
-    noteZh: "每片叶各有一根短叶柄。图 iii 可见叶缘细齿。",
-  },
-  {
-    number: "IV", latin: "Iris × germanica", family: "Iridaceae", zh: "德国鸢尾",
-    note: "Three inner segments stand upright. The three that bend down each carry a small beard.",
-    noteZh: "内侧三枚花被片直立，外侧三枚下垂，各带一丛须毛。",
-  },
-  {
-    number: "V", latin: "Helleborus niger", family: "Ranunculaceae", zh: "黑根铁筷子",
-    note: "The broad white parts are sepals. Look inside for the small tubular petals that hold the nectar.",
-    noteZh: "白色宽片是萼片。往里看，细小的筒形花瓣里藏着花蜜。",
-  },
-  {
-    number: "VI", latin: "Magnolia grandiflora", family: "Magnoliaceae", zh: "广玉兰",
-    note: "Beneath the gloss of an older leaf there is often a coat of fine rust-coloured hairs.",
-    noteZh: "成熟叶片的正面有光泽，背面则常有细密的锈色绒毛。",
-  },
-];
+import { plates, year, type Plant } from "./_journal";
+import { blocks, Print } from "./_engravings";
+import { choose, Register } from "./_register";
+import s from "./folio.module.css";
 
 const inks = [
   ["旧纸", "Paper", "#faf5ef"],
@@ -68,15 +16,11 @@ const inks = [
   ["叶脉", "Veins", "#3d5c3d"],
 ];
 
-const button = "inline-flex min-h-11 items-center justify-center rounded-md border border-[#8b6914] bg-[#2d4a2d] px-5 py-2 text-[#faf5ef] tracking-wide transition-colors hover:bg-[#3d5c3d] active:bg-[#6b3a3a] motion-reduce:transition-none";
-const textButton = "min-h-11 border-b border-[#8b6914] py-2 italic hover:text-[#6b3a3a]";
-const field = "mt-2 block min-h-11 w-full rounded border border-[#3d5c3d]/70 bg-transparent px-3 py-2 text-base not-italic text-[#2d4a2d] focus:border-[#8b6914]";
-
 function Rule() {
   return (
-    <div aria-hidden="true" className="flex items-center gap-2">
+    <div aria-hidden="true" className="flex min-w-0 items-center gap-1 sm:gap-2">
       <span className="h-px flex-1 bg-[#8b6914]/60" />
-      <svg viewBox="0 -1 64 24" className="w-14">
+      <svg viewBox="0 -1 64 24" className="w-14 max-w-full">
         <use href="/styles/victorian-botanical.svg#sprig" />
       </svg>
       <span className="h-px flex-1 bg-[#8b6914]/60" />
@@ -84,197 +28,369 @@ function Rule() {
   );
 }
 
-function Plate({ zh }: { zh: boolean }) {
-  const [figure, setFigure] = useState(0);
-  const current = figures[figure];
+function Turn({ back = false, children, onClick }: {
+  back?: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button className={s.turn + (back ? " flex-row-reverse" : "")} onClick={onClick}>
+      {children}
+      <svg viewBox="0 0 32 12" aria-hidden="true" className={back ? "rotate-180" : ""}>
+        <path d="M1 6H30M21 1Q24 5 31 6Q24 7 21 11" fill="none" stroke="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
+function FigureKey({ plant, figure, onChange, zh }: {
+  plant: Plant;
+  figure: number;
+  onChange: (figure: number) => void;
+  zh: boolean;
+}) {
+  return (
+    <div className={s.key} role="group" aria-label={(zh ? "选择放大部位：" : "Enlarge a figure: ") + plant.latin}>
+      {plant.figures.map((item, index) => (
+        <button key={item.name} onClick={() => onChange(index)} aria-pressed={figure === index}>
+          {zh ? item.zh : item.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Glass({ zh, plant, figure }: { zh: boolean; plant: Plant; figure: number }) {
+  const [active, setActive] = useState(false);
+  const lens = useRef<HTMLDivElement>(null);
+  const point = useRef([.5, .5]);
+
+  // Move the second impression under a fixed-size aperture without committing
+  // a React render for each pointer sample. The aperture stops at the paper edge.
+  function move(x: number, y: number) {
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    const frame = lens.current;
+    const image = frame?.firstElementChild;
+    if (!frame || !(image instanceof HTMLElement)) return;
+    point.current = [clamp(x), clamp(y)];
+    const [u, v] = point.current;
+    // At the margins keep the ring on the page, but let the specimen move
+    // beneath it so that even a tooth on the outermost leaf is reachable.
+    const left = Math.min(150, Math.max(0, u * 250 - 50));
+    const top = Math.min(150, Math.max(0, v * 250 - 50));
+    frame.style.transform = "translate(" + left + "%," + top + "%)";
+    image.style.transform = "translate(" + (8 - u * 100) + "%," + (8 - v * 100) + "%)";
+  }
+
+  function track(event: React.PointerEvent<HTMLDivElement>) {
+    if (!active) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    move((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+  }
 
   return (
-    <section id="plate" className="grid items-center gap-x-[5%] py-8 md:grid-cols-[54%_41%] md:py-12">
-      <div className="md:col-start-2 md:row-start-1 md:self-end">
-        <p className="text-sm uppercase tracking-[.22em] text-[#6b3a3a]">
-          {zh ? "山茶科　图版三" : "Theaceae　·　Pl. III"}
-        </p>
-        <h1 className="mt-3 text-[clamp(2.15rem,6vw,5.5rem)] font-normal leading-[1.08]">
-          <i>Camellia japonica</i> <span className="text-[.46em]">L.</span>
-        </h1>
-        <p className="mt-4 tracking-widest">{zh ? "山茶" : "Japanese camellia"}</p>
+    <figure className="my-3 md:col-start-1 md:row-span-2 md:row-start-1 md:my-0">
+      <div className={active ? "relative cursor-crosshair touch-none" : "relative"}
+        onPointerMove={track} onPointerDown={track}>
+        <div className={s.fresh} key={plant.number + figure}>
+          <Print plant={plant} zh={zh} figure={figure} keyed />
+        </div>
+        {active && (
+          <div aria-hidden="true" ref={lens} className={s.lens + " top-0 left-0"} style={{ transform: "translate(75%,75%)" }}>
+            <div style={{ transform: "translate(-42%,-42%)" }}><Print plant={plant} zh={zh} figure={figure} /></div>
+          </div>
+        )}
       </div>
-      <figure className="my-4 md:col-start-1 md:row-span-2 md:row-start-1 md:my-0">
-        <svg
-          className="block aspect-square w-full overflow-hidden"
-          viewBox={current.box}
-          role="img"
-          aria-label={figure === 0
-            ? (zh ? "一枝山茶，一朵重瓣花，两枚花苞，深色锯齿叶片。" : "Camellia branch with one open flower, two closed buds and serrated leaves.")
-            : (zh ? current.zh + "局部放大" : current.name + ", enlarged detail")}
-        >
-          <use href={figure === 0 ? "/styles/victorian-botanical.svg#plate" : "/styles/victorian-botanical.svg#spray"} />
-        </svg>
-      </figure>
-      <div className="md:col-start-2 md:row-start-2 md:self-start">
-        <div role="group" aria-label={zh ? "选择放大部位" : "Enlarge a figure"} className="mt-2 flex flex-wrap gap-x-4 border-y border-[#8b6914]/50 md:mt-8 lg:gap-x-6">
-          {figures.map((item, index) => (
-            <button
-              type="button"
-              key={item.name}
-              onClick={() => setFigure(index)}
-              aria-pressed={figure === index}
-              className="min-h-12 border-b-2 border-transparent italic hover:text-[#6b3a3a] aria-pressed:border-[#8b6914] aria-pressed:text-[#6b3a3a]"
-            >
-              {zh ? item.zh : item.name}
-            </button>
+      <figcaption className="flex min-h-11 flex-wrap items-center justify-center gap-x-5 text-base">
+        <button className="gap-2 italic" aria-pressed={active} onClick={() => {
+          point.current = [.5, .5];
+          setActive(!active);
+        }} onKeyDown={event => {
+          if (!active) return;
+          if (event.key === "Escape") setActive(false);
+          const [x, y] = point.current;
+          switch (event.key) {
+            case "ArrowUp": move(x, y - .05); break;
+            case "ArrowDown": move(x, y + .05); break;
+            case "ArrowLeft": move(x - .05, y); break;
+            case "ArrowRight": move(x + .05, y); break;
+            default: return;
+          }
+          event.preventDefault();
+        }}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <circle cx="9" cy="9" r="7.5" /><path d="M14 14L17 17M16 17L17 16L23 22L22 23Z" />
+          </svg>
+          {active ? (zh ? "收起放大镜" : "Put down loupe") : (zh ? "放大镜 · 2.5 倍" : "Use loupe · 2.5×")}
+        </button>
+        {active && <span className="text-[#6b3a3a]">{zh ? "拖动或按方向键" : "Drag or use arrow keys"}</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+type Examine = (index: number, figure?: number) => void;
+type Inscribe = (index: number, observation?: string) => void;
+
+function visit(id: string) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: "start" });
+}
+
+function Comparison({ zh, figure, setFigure, left, right, setLeft, setRight, examine, inscribe }: {
+  zh: boolean;
+  figure: number;
+  setFigure: (i: number) => void;
+  left: number;
+  right: number;
+  setLeft: (index: number) => void;
+  setRight: (index: number) => void;
+  examine: Examine;
+  inscribe: Inscribe;
+}) {
+  const options = zh ? ["全图", "图 i", "图 ii", "图 iii · 叶"] : ["Whole plates", "Fig. i", "Fig. ii", "Fig. iii · Leaves"];
+  return (
+    <section id="compare" tabIndex={-1} className={s.chapter}>
+      <div className="mb-10 flex flex-wrap items-center justify-between gap-5">
+        <h2>{zh ? "两版对读" : "Plates in parallel"}</h2>
+        <div className={s.key} role="group" aria-label={zh ? "对照局部" : "Compare details"}>
+          {options.map((label, i) => (
+            <button key={label} aria-pressed={i === figure} onClick={() => setFigure(i)}>{label}</button>
           ))}
         </div>
-        <aside className="mt-7 text-[#6b3a3a]">
-          <h2 className="text-sm tracking-widest">{zh ? "三月十二日，温室" : "12 March, in the glasshouse"}</h2>
-          <p aria-live="polite" className="mt-2 min-h-[6.5em] max-w-[35ch] text-lg leading-relaxed italic lg:text-xl">
-            {zh ? current.noteZh : current.note}
-          </p>
-        </aside>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-[#8b6914]/40">
+        {[left, right].map((index, side) => {
+          const item = plates[index];
+          const detail = item.figures[figure];
+          const other = side ? left : right;
+          const set = side ? setRight : setLeft;
+          return (
+            <article key={side} className="min-w-0 first:pr-[6%] last:pl-[6%]">
+              <div role="group" aria-label={side ? (zh ? "右图" : "Right plate") : (zh ? "左图" : "Left plate")}
+                className="grid grid-cols-3 sm:grid-cols-6">
+                {plates.map((p, i) => (
+                  <button key={p.number} className={s.choice} aria-pressed={index === i} aria-label={p.number + ". " + p.latin} onClick={() => {
+                    if (i === other) {
+                      if (side) setLeft(index);
+                      else setRight(index);
+                    }
+                    set(i);
+                  }}>{p.number}</button>
+                ))}
+              </div>
+              <div aria-live="polite">
+                <div key={item.number + figure} className={s.fresh + " my-3 sm:my-6"}>
+                  <Print plant={item} figure={figure} zh={zh} />
+                </div>
+                <p className={s.caption}>{zh ? detail.zh : detail.name}</p>
+                <h3 className="mt-2 italic [overflow-wrap:anywhere]">{item.latin}</h3>
+                <p className="mt-3 text-base sm:text-lg">
+                  {figure ? (zh ? detail.noteZh : detail.note) : (zh ? item.noteZh : item.note)}
+                </p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-x-6 text-base">
+                <button className={s.line} onClick={() => examine(index, figure)}>{zh ? "细看" : "Examine"}</button>
+                <button className={s.line} onClick={() => inscribe(index)}>{zh ? "题签" : "Label"}</button>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-const recordFields = [
-  ["latin", "植物学名", "Botanical name"],
-  ["date", "采集日期", "Collection date"],
-  ["locality", "生境与地点", "Habitat and locality"],
-  ["collector", "采集人", "Collector"],
-  ["notes", "观察手记", "Field notes"],
-] as const;
-
-function Register({ zh }: { zh: boolean }) {
-  const [tab, setTab] = useState(0);
-  const [draft, setDraft] = useState({ latin: "Camellia japonica L.", date: "", locality: "", collector: "", notes: "" });
-  const tabs = zh ? ["选种", "题签", "登记"] : ["Choose", "Label", "Enter notes"];
-
+function Seasons({ zh, index, setIndex, examine, inscribe }: {
+  zh: boolean;
+  index: number;
+  setIndex: (index: number) => void;
+  examine: Examine;
+  inscribe: Inscribe;
+}) {
+  const plant = plates[index];
+  const next = year[(year.indexOf(index) + 1) % year.length];
+  const study = plant.figures[plant.study];
+  const story = zh ? plant.storyZh : plant.story;
   return (
-    <section className="py-14 md:py-24" id="components">
-      <div className="mb-8 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 border-b border-[#2d4a2d]/30">
-        <h2 className="text-3xl tracking-wide">{zh ? "标本题签" : "The specimen label"}</h2>
-        <div role="group" aria-label={zh ? "登记步骤" : "Label sections"} className="flex flex-wrap gap-5">
-          {tabs.map((title, index) => (
-            <button
-              key={title}
-              type="button"
-              onClick={() => setTab(index)}
-              aria-pressed={tab === index}
-              className="min-h-12 border-b-2 border-transparent hover:text-[#6b3a3a] aria-pressed:border-[#8b6914]"
-            >
-              {title}
-            </button>
-          ))}
-        </div>
+    <section className={s.chapter} id="seasons" tabIndex={-1}>
+      <h2>{zh ? "四季手记" : "A year in the garden"}</h2>
+      <div className="mt-8 mb-10 grid grid-cols-3 border-y border-[#8b6914]/50 sm:grid-cols-6" role="group" aria-label={zh ? "手记日期" : "Journal dates"}>
+        {year.map(i => (
+          <button className={s.choice + " py-3 text-base italic"} key={i} onClick={() => setIndex(i)} aria-pressed={index === i}>
+            {zh ? plates[i].dateZh : plates[i].date}
+          </button>
+        ))}
       </div>
-      <div hidden={tab !== 0}>
-        <p className="mb-5 italic">{zh ? "从图录选取学名，保留已写下的手记。" : "Take a name from the index. Your field notes will stay in place."}</p>
-        <div className="flex flex-wrap gap-x-8 gap-y-3">
-          {plates.map(({ number, latin }) => (
-            <button
-              key={number}
-              type="button"
-              className={textButton}
-              onClick={() => {
-                setDraft({ ...draft, latin: number === "III" ? latin + " L." : latin });
-                setTab(2);
-              }}
-            >
-              <span className="mr-3 text-sm not-italic text-[#6b3a3a]">{number}.</span>{latin}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div hidden={tab !== 1}>
-        <article className="max-w-2xl rounded-lg border border-[#2d4a2d]/30 p-6 shadow-[0_2px_8px_rgba(45,74,45,.1)] sm:p-8">
-          <h3 className="mb-5 text-2xl italic [overflow-wrap:anywhere]">{draft.latin.trim() || (zh ? "未定名" : "Undetermined")}</h3>
-          <dl className="space-y-3">
-            {recordFields.slice(1).map(([key, cn, en]) => (
-              <div key={key} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
-                <dt className="italic text-[#6b3a3a]">{zh ? cn : en}</dt>
-                <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{draft[key] || "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        </article>
-        <button className={textButton + " mt-5"} type="button" onClick={() => setTab(2)}>{zh ? "修改题签" : "Amend label"}</button>
-      </div>
-      <div hidden={tab !== 2}>
-        <form
-          className="grid gap-6 sm:grid-cols-2"
-          onSubmit={(event) => { event.preventDefault(); setTab(1); }}
-          onReset={() => setDraft({ latin: "", date: "", locality: "", collector: "", notes: "" })}
-        >
-          {recordFields.map(([key, cn, en]) => (
-            <label className={key === "notes" ? "italic sm:col-span-2" : "italic"} key={key}>
-              {zh ? cn : en}
-              {key === "notes" ? (
-                <textarea rows={3} className={field} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
-              ) : (
-                <input className={field} value={draft[key]} required={key === "latin"} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
-              )}
-            </label>
-          ))}
-          <div className="flex flex-wrap items-center gap-6 sm:col-span-2">
-            <button className={button} type="submit">{zh ? "制作题签" : "Set label"}</button>
-            <button className={textButton} type="reset">{zh ? "清空" : "Clear fields"}</button>
-            <p className="text-sm italic">{zh ? "只供本页预览，刷新后清除。" : "A working copy, cleared when you reload."}</p>
+      <article className="grid items-center gap-x-[8%] gap-y-6 md:grid-cols-[56%_36%]" aria-live="polite">
+        <div>
+          <p className={s.caption}>{zh ? plant.seasonZh + " · " + plant.placeZh : plant.season + " · " + plant.place}</p>
+          <h3 className="mt-3 italic">{zh ? plant.zh + " · " : ""}{plant.latin}</h3>
+          <p className="mt-6 text-xl leading-[1.8] first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:leading-none first-letter:text-[#6b3a3a]">{story}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2">
+            <button className={s.line} onClick={() => inscribe(index, story)}>{zh ? "抄入题签" : "Copy entry to label"}</button>
+            <Turn onClick={() => setIndex(next)}>{zh ? "下一则 · " + plates[next].dateZh : "Next · " + plates[next].date}</Turn>
           </div>
-        </form>
-      </div>
+        </div>
+        <button className="mx-auto w-full max-w-[21rem] flex-col gap-3 text-base italic" onClick={() => examine(index, plant.study)}>
+          <span key={index} className={s.fresh + " block w-full overflow-hidden rounded-[50%] border border-[#8b6914]/60"}>
+            <Print plant={plant} figure={plant.study} zh={zh} />
+          </span>
+          <span className={s.line}>{zh ? "细看图版" + plant.number + " · " + study.zh : "Examine Pl. " + plant.number + " · " + study.name}</span>
+        </button>
+      </article>
     </section>
   );
 }
 
 export default function ShowcaseContent() {
   const zh = useI18n().locale === "zh";
+  const [index, setIndex] = useState(2);
+  const [figure, setFigure] = useState(0);
+  const [comparison, setComparison] = useState(0);
+  const [left, setLeft] = useState(2);
+  const [right, setRight] = useState(0);
+  const [season, setSeason] = useState(4);
+  const [draft, setDraft] = useState(() => choose(2));
+  const [tab, setTab] = useState(0);
+  const plant = plates[index];
+  const current = plant.figures[figure];
+  const previous = (index + plates.length - 1) % plates.length;
+  const next = (index + 1) % plates.length;
+
+  function examine(i: number, part = 0) {
+    setIndex(i);
+    setFigure(part);
+    visit("plate");
+  }
+
+  function compare(i: number) {
+    setLeft(index);
+    setComparison(i === index ? figure : 0);
+    if (i !== index) setRight(i);
+    else if (index === right) setRight(left);
+    visit("compare");
+  }
+
+  function inscribe(i: number, story?: string) {
+    const updated = choose(i, draft);
+    if (story) {
+      const item = plates[i];
+      const previousPlant = plates[draft.index];
+      if (!draft.date || draft.date === previousPlant.date || draft.date === previousPlant.dateZh) {
+        updated.date = zh ? item.dateZh : item.date;
+      }
+      if (!draft.locality || draft.locality === previousPlant.place || draft.locality === previousPlant.placeZh) {
+        updated.locality = zh ? item.placeZh : item.place;
+      }
+      if (!updated.notes.includes(story)) updated.notes = [updated.notes, story].filter(Boolean).join("\n\n");
+    }
+    setDraft(updated);
+    setTab(2);
+    visit("components");
+  }
 
   return (
-    <main className="min-h-svh bg-[#faf5ef] px-5 font-serif text-[#2d4a2d] sm:px-[6vw] [&_button]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-4 [&_:focus-visible]:outline-[#8b6914]">
+    <main className={s.folio} lang={zh ? "zh-CN" : "en"}>
+      {blocks}
       <div className="mx-auto max-w-[1200px]">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 border-b-4 border-double border-[#8b6914]/70 pt-5 pb-3 sm:pt-7">
-          <Link href="/styles/victorian-botanical" className="py-3 text-lg tracking-wide hover:underline">
-            {zh ? "维多利亚植物图谱" : "The Glasshouse Flora"}
-          </Link>
-          <nav aria-label={zh ? "图谱" : "Folio"} className="flex gap-6 text-sm tracking-wide sm:gap-9">
-            <a href="#specimens" className="py-3 hover:underline">{zh ? "图录" : "Index"}</a>
-            <a href="#components" className="py-3 hover:underline">{zh ? "题签" : "Labels"}</a>
-            <a href="#principles" className="py-3 hover:underline">{zh ? "印制" : "Imprint"}</a>
-          </nav>
-        </header>
-        <Plate zh={zh} />
-        <Rule />
-        <div className="mx-auto max-w-[1040px]">
-          <section id="specimens" className="pt-16 md:pt-24">
-            <h2 className="mb-8 text-3xl tracking-wide">{zh ? "六种植物图录" : "Index of six plants"}</h2>
-            {plates.map((item) => (
-              <details name="plant" key={item.number} className="group border-t border-[#2d4a2d]/30 last:border-b">
-                <summary className="grid cursor-pointer list-none grid-cols-[2rem_1fr_auto] items-center gap-x-2 py-4 hover:text-[#6b3a3a] sm:grid-cols-[4rem_1fr_12rem_auto] [&::-webkit-details-marker]:hidden">
-                  <span className="text-[#6b3a3a]">{item.number}.</span>
-                  <i className="text-lg sm:text-xl">{item.latin}</i>
-                  <span className="col-start-2 text-sm sm:col-start-3 sm:row-start-1">{zh ? item.zh : item.family}</span>
-                  <span className="col-start-3 row-start-1 text-xl text-[#8b6914] sm:col-start-4" aria-hidden="true">
-                    <span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span>
-                  </span>
-                </summary>
-                <div className="max-w-2xl pb-6 pl-10 leading-loose sm:pl-[4.5rem]">
-                  {zh && <p className="italic">{item.family}</p>}
-                  <p>{zh ? item.noteZh : item.note}</p>
-                  {item.number === "III" && <a className="inline-block py-2 underline underline-offset-4" href="#plate">{zh ? "查看图版三" : "Return to Plate III"}</a>}
-                </div>
-              </details>
-            ))}
-          </section>
-          <Register zh={zh} />
-          <Rule />
-          <section id="principles" className="grid gap-x-12 gap-y-8 py-16 md:grid-cols-2 md:py-24">
-            <div id="rules">
-              <h2 className="mb-5 text-3xl tracking-wide">{zh ? "印制札记" : "Notes on the impression"}</h2>
-              <p className="leading-[1.8]">
-                {zh ? "这是一张按十九世纪图谱体例新绘的山茶图版。叶背的刻线密，花瓣的刻线疏。刻刀沿脉络走，到叶缘就停，保留纸白来画出光。" : "An original study after nineteenth-century botanical plates. The strokes sit close together on the shaded half of each leaf. On the petals they spread apart, leaving the paper to catch the light."}
-              </p>
+        <div className={s.omit}>
+          <header className="flex flex-wrap items-center justify-between gap-x-6 border-b-4 border-double border-[#8b6914]/70 pt-5 pb-3 sm:pt-7">
+            <Link href="/styles/victorian-botanical" className={s.masthead + " tracking-wide"}>
+              {zh ? "维多利亚植物图谱" : "The Glasshouse Flora"}
+            </Link>
+            <nav aria-label={zh ? "图谱" : "Folio"} className="flex w-full flex-wrap justify-between gap-x-2 text-[.94rem] sm:w-auto sm:gap-x-5 lg:gap-x-8">
+              <a href="#specimens">{zh ? "图录" : "Index"}</a>
+              <a href="#compare">{zh ? "对读" : "Compare"}</a>
+              <a href="#seasons">{zh ? "四季" : "Seasons"}</a>
+              <a href="#components">{zh ? "题签" : "Labels"}</a>
+              <a href="#principles">{zh ? "印制" : "Imprint"}</a>
+            </nav>
+          </header>
+          <section id="plate" tabIndex={-1} className="grid items-center gap-x-[5%] pt-8 pb-6 md:grid-cols-[54%_41%] md:pt-12">
+            <div aria-live="polite" className="min-w-0 md:col-start-2 md:row-start-1 md:self-end">
+              <p className={s.caption}>{plant.family}　·　{zh ? plant.figures[0].zh : "Pl. " + plant.number}</p>
+              <h1 className="mt-3" data-long={plant.latin.length > 17}>
+                <i>{plant.latin}</i> <span className="text-[.41em]">{plant.author}</span>
+              </h1>
+              <p className="mt-3 tracking-widest">{zh ? plant.zh : plant.common}</p>
             </div>
-            <dl id="palette" className="space-y-3">
+            <Glass zh={zh} plant={plant} figure={figure} />
+            <div className="mt-3 min-w-0 md:col-start-2 md:row-start-2 md:mt-7 md:self-start">
+              <FigureKey plant={plant} figure={figure} onChange={setFigure} zh={zh} />
+              <aside className="mt-6 text-[#6b3a3a]">
+                <h2 className="tracking-wide">
+                  {zh ? plant.dateZh + "，" + plant.placeZh : plant.date + ", " + (["in", "on", "in", "on", "along", "on"][index]) + " " + plant.place}
+                </h2>
+                <p aria-live="polite" className="mt-2 min-h-[5.1em] max-w-[36ch] text-lg leading-[1.7] italic lg:text-xl">
+                  {zh ? current.noteZh : current.note}
+                </p>
+              </aside>
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
+                <button className={s.action} onClick={() => inscribe(index)}>{zh ? "制作题签" : "Make a label"}</button>
+                <button className={s.line} onClick={() => compare(index)}>{zh ? "对照图版" : "Compare plates"}</button>
+                <button className={s.line} onClick={() => { setSeason(index); visit("seasons"); }}>{zh ? "四季手记" : "Seasonal note"}</button>
+              </div>
+            </div>
+          </section>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 sm:gap-8">
+            <Turn back onClick={() => examine(previous)}>{zh ? "上一图" : "Previous plate"}</Turn>
+            <Rule />
+            <Turn onClick={() => examine(next)}>{zh ? "下一图" : "Next plate"}</Turn>
+          </div>
+          <div className="mx-auto max-w-[1040px]">
+            <section id="specimens" className={s.chapter}>
+              <h2 className="mb-8">{zh ? "六种植物图录" : "Index of six plants"}</h2>
+              {plates.map((item, i) => (
+                <details name="plant" key={item.number} className="group border-t border-[#2d4a2d]/30 last:border-b">
+                  <summary className="grid-cols-[1.75rem_1fr_auto] items-center gap-x-2 py-4 sm:grid-cols-[3rem_1fr_10rem_auto] md:grid-cols-[4rem_1fr_12rem_10rem_auto]">
+                    <span className="text-[#6b3a3a]">{item.number}.</span>
+                    <i className="text-lg sm:text-xl">{item.latin}</i>
+                    <span className="col-start-2 text-base sm:col-start-3 sm:row-start-1">{zh ? item.zh : item.family}</span>
+                    <span className="hidden text-base italic md:block">{zh ? item.dateZh : item.date}</span>
+                    <span aria-hidden="true" className="col-start-3 row-start-1 text-xl text-[#8b6914] sm:col-start-4 md:col-start-5">
+                      <span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span>
+                    </span>
+                  </summary>
+                  <div className="grid items-center gap-x-9 gap-y-3 pb-7 sm:grid-cols-[27%_1fr] sm:pl-12">
+                    <div className="mx-auto w-full max-w-56"><Print plant={item} zh={zh} /></div>
+                    <div>
+                      <p className={s.caption}>{zh ? item.family : item.common}</p>
+                      <p className="mt-2 max-w-[52ch]">{zh ? item.noteZh : item.note}</p>
+                      <div className="mt-3 flex flex-wrap gap-x-6 text-base">
+                        <button className={s.line} onClick={() => examine(i)}>
+                          {zh ? "查看" + item.figures[0].zh : (index === i ? "Return to Plate " : "Open Plate ") + item.number}
+                        </button>
+                        <button className={s.line} onClick={() => compare(i)}>
+                          {index === i ? (zh ? "对照图版" : "Compare plates") : (zh ? "与" + plant.figures[0].zh + "对读" : "Compare with Pl. " + plant.number)}
+                        </button>
+                        <button className={s.line} onClick={() => inscribe(i)}>{zh ? "题签" : "Label"}</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              ))}
+            </section>
+            <Comparison zh={zh} figure={comparison} setFigure={setComparison} left={left} right={right} setLeft={setLeft} setRight={setRight} examine={examine} inscribe={inscribe} />
+            <Rule />
+            <Seasons zh={zh} index={season} setIndex={setSeason} examine={examine} inscribe={inscribe} />
+            <Rule />
+          </div>
+        </div>
+        <div className="mx-auto max-w-[1040px]">
+          <Register zh={zh} draft={draft} setDraft={setDraft} tab={tab} setTab={setTab} />
+          <div className={s.omit}>
+            <Rule />
+            <section id="principles" className="grid items-start gap-x-16 gap-y-8 py-16 md:grid-cols-[55%_1fr] md:py-24">
+              <div id="rules">
+                <h2 className="mb-6">{zh ? "印制札记" : "Notes on the impression"}</h2>
+                <p className="leading-[1.8]">
+                  {zh ? "六幅新绘图版沿用十九世纪植物图谱的刻法。看山茶叶片，背光处排线紧密，花瓣处则将线条拉开，留出纸白。再看广玉兰，翻转的叶片换用绛红色线条，画出叶背的锈色绒毛。" : "These six studies follow the practice of nineteenth-century botanical illustrators. On the camellia, the strokes sit close together in the shade of each leaf. On the petals they spread apart, leaving the paper to catch the light. On the magnolia, a change of ink tells us that a leaf has turned over."}
+                </p>
+                <button className={s.line + " mt-4"} onClick={() => { setComparison(3); setLeft(2); setRight(5); visit("compare"); }}>{zh ? "对读山茶与广玉兰" : "Compare camellia and magnolia"}</button>
+              </div>
+              <dl id="palette" className="space-y-3">
               {inks.map(([cn, en, ink]) => (
                 <div key={ink} className="flex items-center justify-between border-b border-[#2d4a2d]/20 pb-2">
                   <dt className="flex items-center gap-4 italic">
@@ -287,11 +403,13 @@ export default function ShowcaseContent() {
                 </div>
               ))}
             </dl>
-          </section>
+            </section>
+          </div>
         </div>
-        <footer className="flex flex-wrap justify-between gap-5 border-t-4 border-double border-[#8b6914]/70 py-8">
-          <Link href="/styles/victorian-botanical" className="hover:underline">{zh ? "查看风格说明" : "Victorian Botanical"}</Link>
-          <Link href="/" className="hover:underline">StyleKit</Link>
+        <footer className={s.omit + " flex flex-wrap justify-between gap-x-5 border-t-4 border-double border-[#8b6914]/70 py-7"}>
+          <Link href="/styles/victorian-botanical">{zh ? "查看风格说明" : "Victorian Botanical"}</Link>
+          <a href="#plate">{zh ? "返回图版" : "Back to the plate"}</a>
+          <Link href="/">StyleKit</Link>
         </footer>
       </div>
     </main>
