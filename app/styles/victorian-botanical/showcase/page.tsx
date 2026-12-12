@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 export const metadata = {
   title: "Victorian Botanical Showcase",
   description:
-    "Explore an original Camellia japonica plate, inspect three engraved details and compose a specimen label.",
+    "Study six botanical engravings, compare details under the loupe, follow the seasons and keep a specimen label from The Glasshouse Flora.",
 };
 
 const ShowcaseContent = dynamicImport(() => import("./_content"), {

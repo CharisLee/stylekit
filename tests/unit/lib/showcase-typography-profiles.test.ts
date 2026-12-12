@@ -30,6 +30,16 @@ describe("showcase typography profiles", () => {
     expect(nocturne?.pairing.heading.family).toBe("Gloock");
   });
 
+  it.each([
+    ["cyanotype-atlas", "literary"],
+    ["transit-wayfinding", "poster"],
+    ["record-sleeve", "poster"],
+  ])("resolves %s to its display family on direct and localized visits", (slug, expected) => {
+    for (const prefix of ["", "/zh", "/en"]) {
+      expect(getShowcaseTypographyProfile(`${prefix}/styles/${slug}/showcase`)?.id).toBe(expected);
+    }
+  });
+
   it("does not load a showcase font profile on ordinary public pages", () => {
     expect(getShowcaseTypographyProfile("/styles")).toBeNull();
     expect(getShowcaseTypographyProfile("/styles/editorial")).toBeNull();

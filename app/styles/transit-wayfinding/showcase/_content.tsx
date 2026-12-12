@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { LocalizedLink } from "@/components/i18n/localized-link";
+import { PlatformCutaway, ExitPlan } from "./station-views";
+import s from "./station.module.css";
 import { useI18n } from "@/lib/i18n/context";
 
 type Language = "zh" | "en";
@@ -89,6 +91,10 @@ function minutesUntil(first: number, offset: number) {
   return (first - offset % interval + interval - 1) % interval + 1;
 }
 
+function walkMinutes(branch: Branch, lift: boolean) {
+  return branch.walk + (lift ? 2 : 0);
+}
+
 function departuresAt(offset: number, filter: Code | null) {
   const rows: Train[] = [];
   for (const service of services) {
@@ -120,54 +126,68 @@ function Badge({ line }: { line: Line }) {
   );
 }
 
-function Diagram({ lang, filter, train }: { lang: Language; filter: Code | null; train: Train }) {
+function Diagram({ lang, filter, train, choose }: {
+  lang: Language; filter: Code | null; train: Train; choose: (code: Code, branch: Branch) => void;
+}) {
   const zh = lang === "zh";
   return (
     <figure className="flex min-w-0 flex-col justify-between p-3 sm:p-6">
       <h2 className="text-2xl font-bold sm:text-3xl">{zh ? "换乘线路图" : "Interchange map"}</h2>
-      <svg
-        viewBox="0 0 560 370" role="img"
-        aria-label={zh ? `潮汇站，${train.line.code} 线开往${train.branch.end.zh}` : `Tidecross, line ${train.line.code} towards ${train.branch.end.en}`}
-        fill="#101d32" fontSize="25" fontWeight="700" className="my-3 w-full"
-      >
-        {lines.map((line) => (
-          <g key={line.code}>
-            {line.branches.map((branch, side) => {
-              const right = side === 1;
-              const endX = right ? 514 : 46;
-              const viaX = right ? 436 : 124;
-              const active = branch === train.branch;
-              const color = filter && filter !== line.code ? "#9099a4" : line.color;
-              return (
-                <g key={branch.platform}>
-                  <path
-                    d={`M${endX} ${line.y}H${right ? 404 : 156}L${right ? 324 : 236} ${line.junction}H280`}
-                    stroke={color} strokeWidth="12" strokeLinejoin="round" fill="none"
-                  />
-                  <circle cx={viaX} cy={line.y} r="10" fill="#f8f7ee" stroke="#101d32" strokeWidth="4" />
-                  <text x={viaX} y={line.y + 43} textAnchor="middle">{branch.via[lang]}</text>
-                  <text x={right ? 536 : 24} y={line.y - 34} textAnchor={right ? "end" : "start"}>{branch.end[lang]}</text>
-                  <rect x={endX - 21} y={line.y - 21} width="42" height="42" fill={line.color} />
-                  <text x={endX} y={line.y + 10} textAnchor="middle" fontSize="29" fill="white">{line.code}</text>
-                  {active && (
-                    <g>
-                      <rect x={endX - 27} y={line.y - 27} width="54" height="54" fill="none" stroke="#101d32" strokeWidth="4" />
-                      <path d="M-10 -14L6 0L-10 14" transform={`translate(${right ? 477 : 83} ${line.y}) scale(${right ? 1 : -1} 1)`} stroke="#101d32" strokeWidth="7" fill="none" />
-                    </g>
-                  )}
-                </g>
-              );
-            })}
-          </g>
+      <div className={s.map}>
+        <svg
+          viewBox="0 0 560 370" role="img"
+          aria-label={zh ? `潮汇站，${train.line.code} 线开往${train.branch.end.zh}` : `Tidecross, line ${train.line.code} towards ${train.branch.end.en}`}
+          fill="#101d32" fontSize="25" fontWeight="700" className="w-full"
+        >
+          {lines.map((line) => (
+            <g key={line.code}>
+              {line.branches.map((branch, side) => {
+                const right = side === 1;
+                const endX = right ? 514 : 46;
+                const viaX = right ? 436 : 124;
+                const active = branch === train.branch;
+                const color = filter && filter !== line.code ? "#9099a4" : line.color;
+                return (
+                  <g key={branch.platform}>
+                    <path
+                      d={`M${endX} ${line.y}H${right ? 404 : 156}L${right ? 324 : 236} ${line.junction}H280`}
+                      stroke={color} strokeWidth="12" strokeLinejoin="round" fill="none"
+                    />
+                    <circle cx={viaX} cy={line.y} r="10" fill="#f8f7ee" stroke="#101d32" strokeWidth="4" />
+                    <text x={viaX} y={line.y + 43} textAnchor="middle">{branch.via[lang]}</text>
+                    <text x={right ? 536 : 24} y={line.y - 34} textAnchor={right ? "end" : "start"}>{branch.end[lang]}</text>
+                    <rect x={endX - 21} y={line.y - 21} width="42" height="42" fill={line.color} />
+                    <text x={endX} y={line.y + 10} textAnchor="middle" fontSize="29" fill="white">{line.code}</text>
+                    {active && (
+                      <g>
+                        <rect x={endX - 27} y={line.y - 27} width="54" height="54" fill="none" stroke="#101d32" strokeWidth="4" />
+                        <path d="M-10 -14L6 0L-10 14" transform={`translate(${right ? 477 : 83} ${line.y}) scale(${right ? 1 : -1} 1)`} stroke="#101d32" strokeWidth="7" fill="none" />
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+          <text x="280" y="61" fontSize="32" textAnchor="middle">{station[lang]}</text>
+          <text x="280" y="91" textAnchor="middle">{zh ? "当前位置" : "You are here"}</text>
+          <path d="M267 101H293L280 119Z" />
+          <rect x="262" y="127" width="36" height="116" rx="18" fill="#f8f7ee" stroke="#101d32" strokeWidth="6" />
+          {lines.map((line) => (
+            <circle key={line.code} cx="280" cy={line.junction} fill={line.color} r={train.line === line ? 11 : 6} />
+          ))}
+        </svg>
+        {services.map(({ line, branch }) => (
+          <button
+            key={branch.platform}
+            type="button"
+            aria-label={zh ? `${line.code} 线 · 前往${branch.end.zh}` : `Line ${line.code} · Find a train to ${branch.end.en}`}
+            aria-pressed={train.branch === branch}
+            onClick={() => choose(line.code, branch)}
+            style={{ left: line.branches[0] === branch ? "8.2%" : "91.8%", top: line.y * 100 / 370 + "%" }}
+          />
         ))}
-        <text x="280" y="61" fontSize="32" textAnchor="middle">{station[lang]}</text>
-        <text x="280" y="91" textAnchor="middle">{zh ? "当前位置" : "You are here"}</text>
-        <path d="M267 101H293L280 119Z" />
-        <rect x="262" y="127" width="36" height="116" rx="18" fill="#f8f7ee" stroke="#101d32" strokeWidth="6" />
-        {lines.map((line) => (
-          <circle key={line.code} cx="280" cy={line.junction} fill={line.color} r={train.line === line ? 11 : 6} />
-        ))}
-      </svg>
+      </div>
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t-2 border-[#101d32] pt-3 text-sm font-bold sm:text-base">
         <span className="flex items-center gap-2"><svg aria-hidden="true" width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="3" /></svg>{zh ? "经停站" : "Stop"}</span>
         <span className="flex items-center gap-2"><svg aria-hidden="true" width="26" height="18"><rect x="2" y="2" width="22" height="14" rx="7" fill="none" stroke="currentColor" strokeWidth="3" /></svg>{zh ? "换乘站" : "Interchange"}</span>
@@ -231,10 +251,11 @@ function ArrivalBoard({ lang, rows, index, offset, pick }: {
   );
 }
 
-function WalkingSign({ lang, train, offset }: { lang: Language; train: Train; offset: number }) {
+function WalkingSign({ lang, train, offset, lift }: { lang: Language; train: Train; offset: number; lift: boolean }) {
   const { branch, line, wait } = train;
   const zh = lang === "zh";
-  const margin = wait - branch.walk;
+  const walk = walkMinutes(branch, lift);
+  const margin = wait - walk;
   return (
     <section aria-live="polite" aria-atomic="true" id="platform" tabIndex={-1} className="scroll-mt-6 border-t-2 border-[#101d32]">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ffda39] p-4 sm:p-6">
@@ -244,7 +265,7 @@ function WalkingSign({ lang, train, offset }: { lang: Language; train: Train; of
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
               {zh ? `${branch.platform} 号站台` : `Platform ${branch.platform}`}
             </h2>
-            <p className="font-bold sm:text-lg">{turns[branch.turn][lang]} · {zh ? `步行 ${branch.walk} 分钟` : `${branch.walk} min walk`}</p>
+            <p className="font-bold sm:text-lg">{turns[branch.turn][lang]} · {zh ? `步行 ${walk} 分钟` : `${walk} min walk`}</p>
           </div>
         </div>
         <div className="text-lg font-bold sm:text-xl lg:text-right">
@@ -266,12 +287,14 @@ function WalkingSign({ lang, train, offset }: { lang: Language; train: Train; of
             </li>
           ))}
         </ol>
+        <a href="#walk" className="font-bold underline sm:ml-auto">{zh ? "逐步指引" : "Walking guide"}</a>
       </div>
     </section>
   );
 }
 
-function StopFinder({ lang, offset, choose }: {
+function StopFinder({ lang, offset, choose, lift }: {
+  lift: boolean;
   lang: Language;
   offset: number;
   choose: (line: Code, branch: Branch) => void;
@@ -304,7 +327,7 @@ function StopFinder({ lang, offset, choose }: {
       <ul className="grid sm:grid-cols-2 sm:gap-x-8">
         {matches.map(({ line, branch }) => {
           const wait = minutesUntil(branch.first, offset);
-          const time = offset + wait + (wait <= branch.walk ? interval : 0);
+          const time = offset + wait + (wait <= walkMinutes(branch, lift) ? interval : 0);
           return (
             <li key={branch.platform}>
               <button type="button" className="flex w-full items-center gap-3 border-t border-[#40516a] py-3 text-left hover:underline" onClick={() => choose(line.code, branch)}>
@@ -320,26 +343,94 @@ function StopFinder({ lang, offset, choose }: {
   );
 }
 
+function Journey({ train, offset, lang, lift, setLift, nextTrain }: {
+  train: Train;
+  offset: number;
+  lang: Language;
+  lift: boolean;
+  setLift: (lift: boolean) => void;
+  nextTrain: () => void;
+}) {
+  const [stage, setStage] = useState(0);
+  const { branch, line, wait } = train;
+  const zh = lang === "zh";
+  const walk = walkMinutes(branch, lift);
+  const departure = offset + wait;
+  const late = wait <= walk;
+  const mode = lift ? (zh ? "电梯" : "Lift") : (zh ? "楼梯" : "Stairs");
+  const platform = zh ? branch.platform + " 号站台" : "Platform " + branch.platform;
+  const board = zh ? "开往" + branch.end.zh : "To " + branch.end.en;
+  const headings = zh ? ["正门", "站厅", "站台"] : ["Entrance", "Concourse", "Platform"];
+  const steps = [
+    { title: turns[branch.turn][lang],
+      text: zh ? `从正门进入，面向大厅。找 ${line.code} 线的方形标志，沿指示方向穿过闸机。` : `Face into the main hall. Look for the square ${line.code} sign and follow the arrow through the gates.` },
+    { title: zh ? "乘" + mode + "下行" : "Take the " + mode.toLowerCase(),
+      text: lift
+        ? (zh ? "经过楼梯，使用右手边的电梯下到站台层。全程无台阶，预留两分钟候梯。" : "Pass the stairs. Use the lift on the right to reach the platform level. This step-free walk includes two minutes for the lift.")
+        : (zh ? "在站厅中央沿黄色扶手下楼。下到站台层后左转，找带有站台号的黄牌。" : "Follow the yellow rail down the central stairs. Turn left at the landing and find your number on the yellow sign.") },
+    { title: platform,
+      text: zh ? `请在黄线后等候。上车前核对车头终点是${branch.end.zh}，下一站${branch.via.zh}。` : `Wait behind the yellow line. Check for ${branch.end.en} on the train. Your first stop will be ${branch.via.en}.` },
+  ];
+  const stepsTime = [offset, offset + 1, offset + walk];
+  const stops = [station, branch.via, branch.end];
+  const ticket = [station[lang] + " / " + line.code + " / " + platform + " / " + mode,
+    ...stops.map((name, i) => clock(departure + i * 4) + "  " + name[lang]),
+    zh ? "虚构时刻表，不可乘车。" : "Fictional timetable. Not valid for travel.",
+  ];
+  return (
+    <section className={s.trip} id="walk" tabIndex={-1}>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-5">
+        <h2 className={s.large}>{zh ? "从正门到站台" : "From door to platform"}</h2>
+        <div className={s.toggles} role="group" aria-label={zh ? "步行方式" : "Walking route"}>
+          <button aria-pressed={!lift} onClick={() => { setLift(false); setStage(0); }}>{zh ? "楼梯" : "Stairs"}</button>
+          <button aria-pressed={lift} onClick={() => { setLift(true); setStage(0); }}>{zh ? "无台阶 · 电梯" : "Step-free · Lift"}</button>
+        </div>
+      </div>
+      <div className={s.walk}>
+        <PlatformCutaway color={line.color} code={line.code} platform={branch.platform} destination={branch.end[lang]} lift={lift} stage={stage} zh={zh} />
+        <div className={s.tripText}>
+          <div>
+            <div className={s.steps}>
+              {headings.map((name, i) => <button key={name} data-step={"0" + (i+1)} aria-current={i === stage ? "step" : undefined} onClick={() => setStage(i)}>{name}</button>)}
+            </div>
+            <div aria-live="polite" aria-atomic="true">
+              <div className={s.step} key={stage}>
+                <time>{clock(stepsTime[stage])}</time>
+                <h3>{steps[stage].title}</h3>
+                <p>{steps[stage].text}</p>
+              </div>
+            </div>
+          </div>
+          <div>
+            <p role="status" className="mb-4 font-bold">
+              {late
+                ? (zh ? `步行需 ${walk} 分钟，赶不上 ${clock(departure)} 这班车。` : `The ${walk} min walk leaves no time to board at ${clock(departure)}.`)
+                : (zh ? `步行 ${walk} 分钟，候车 ${wait - walk} 分钟。` : `${walk} min walk · ${wait - walk} min to spare.`)}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {late ? <button className={s.action} onClick={nextTrain}>{zh ? "改乘下一班" : "Take the next train"} · {clock(departure + interval)}</button>
+                : stage < 2 ? <button className={s.action} onClick={() => setStage(stage + 1)}>{zh ? "下一步" : "Next step"}<Direction turn="right" /></button>
+                : <button className={s.action} onClick={() => setStage(0)}>{zh ? "重走路线" : "Walk again"}</button>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className={s.ticket}>
+        <div><h3>{line.code} · {board}</h3><p>{platform} · {mode}</p></div>
+        <ol>{stops.map((stop, i) => <li key={stop.en}><time>{clock(departure + i * 4)}</time>{stop[lang]}</li>)}</ol>
+        {late ? <span>{zh ? "待改乘" : "Change required"}</span> : <a download={`Tidecross-${line.code}${branch.platform}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(ticket.join("\n"))}`}>{zh ? "下载行程" : "Download trip"}</a>}
+      </div>
+    </section>
+  );
+}
+
 function HallGuide({ lang }: { lang: Language }) {
+  const [active, setActive] = useState(0);
   const zh = lang === "zh";
   return (
-    <section id="exits" className="border-t-4 border-[#101d32] py-5">
-      <h2 className="mb-4 text-2xl font-bold sm:text-3xl">{zh ? "大厅出口" : "Way out"}</h2>
-      <div className="grid gap-1 bg-[#101d32] p-1 md:grid-cols-3">
-        {([
-          ["left", "01", "River path", "滨河步道", "Steps · 80 m", "台阶 · 80 米"],
-          ["ahead", "02", "Town square", "城镇广场", "Ramp · 110 m", "坡道 · 110 米"],
-          ["right", "03", "Bus stands", "公交站", "Lift · 60 m", "电梯 · 60 米"],
-        ] as const).map(([turn, number, en, cn, detail, note]) => (
-          <article key={number} className="flex items-center gap-3 bg-[#f8f7ee] p-4">
-            <Direction turn={turn} />
-            <div>
-              <h3 className="text-xl font-bold">{number} · {zh ? cn : en}</h3>
-              <p>{turns[turn][lang]} · {zh ? note : detail}</p>
-            </div>
-          </article>
-        ))}
-      </div>
+    <section id="exits" className="mt-12 border-t-4 border-[#101d32] py-7">
+      <h2 className={`${s.large} mb-7`}>{zh ? "大厅出口" : "Way out"}</h2>
+      <ExitPlan zh={zh} active={active} choose={setActive} />
       <blockquote className="mt-5 max-w-3xl border-l-8 border-[#ffda39] pl-4 text-lg">
         {zh ? "站内广播：从正门面向大厅查看方向。请按线路字母和终点核对站台，不要只看颜色。" : "Station announcement: Read the arrows facing into the hall from the main entrance. Check the line letter and destination, not just the color."}
       </blockquote>
@@ -354,26 +445,30 @@ export default function TransitWayfindingShowcase() {
   const [filter, setFilter] = useState<Code | null>(null);
   const [offset, setOffset] = useState(0);
   const [index, setIndex] = useState(0);
+  const [lift, setLift] = useState(false);
   const rows = departuresAt(offset, filter);
+  const train = rows[index];
 
   function changeLine(code: Code | null) {
     setFilter(code);
     setIndex(0);
   }
 
-  function findTrain(code: Code, branch: Branch) {
+  function selectTrain(code: Code, branch: Branch) {
     setFilter(code);
-    setIndex(departuresAt(offset, code).findIndex((train) => train.branch === branch && train.wait > branch.walk));
+    setIndex(departuresAt(offset, code).findIndex((row) => row.branch === branch && row.wait > walkMinutes(branch, lift)));
+  }
+
+  function findTrain(code: Code, branch: Branch) {
+    selectTrain(code, branch);
     const sign = document.getElementById("platform");
     sign?.focus({ preventScroll: true });
     sign?.scrollIntoView({ block: "center" });
   }
 
   return (
-    <div lang={lang} style={{ fontFamily: "Arial, Helvetica, system-ui, sans-serif" }}
-      className="min-h-screen bg-[#f8f7ee] text-[#101d32] tabular-nums [&_button]:touch-manipulation [&_button:enabled]:cursor-pointer [&_button:enabled:active]:underline [&_a]:underline-offset-4 [&_a:hover]:underline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2"
-    >
-      <header className="bg-[#101d32] text-[#f8f7ee]">
+    <div lang={lang} className={`${s.station} min-h-screen bg-[#f8f7ee] text-[#101d32] tabular-nums`}>
+      <header id="hall" className="bg-[#101d32] text-[#f8f7ee]">
         <div className="mx-auto max-w-[1280px] px-3 sm:px-8">
           <div className="flex items-center justify-between gap-2 py-5 sm:py-7">
             <div className="flex items-center gap-2 sm:gap-5">
@@ -393,6 +488,7 @@ export default function TransitWayfindingShowcase() {
           </div>
           <nav aria-label={zh ? "大厅索引" : "Hall index"} className="flex flex-wrap gap-x-4 border-t border-[#526178] font-bold sm:gap-x-8 sm:text-lg">
             <a href="#arrivals" className="py-3">{zh ? "到站板" : "Arrivals"}</a>
+            <a href="#walk" className="py-3">{zh ? "步行" : "Walk"}</a>
             <a href="#finder" className="py-3">{zh ? "找车站" : "Find a stop"}</a>
             <a href="#exits" className="py-3 text-[#ffda39]">{zh ? "出口" : "Way out"}</a>
           </nav>
@@ -430,23 +526,29 @@ export default function TransitWayfindingShowcase() {
         </div>
         <div className="border-2 border-[#101d32]">
           <div className="grid lg:grid-cols-2">
-            <Diagram lang={lang} filter={filter} train={rows[index]} />
+            <Diagram lang={lang} filter={filter} train={train} choose={selectTrain} />
             <ArrivalBoard lang={lang} rows={rows} index={index} offset={offset} pick={setIndex} />
           </div>
-          <WalkingSign lang={lang} train={rows[index]} offset={offset} />
+          <WalkingSign lang={lang} train={train} offset={offset} lift={lift} />
         </div>
         <p className="mt-3 text-[#40516a]">
-          {zh ? "选择班次查看从正门出发的步行指引。各方向每 12 分钟一班。" : "Pick an arrival for directions from the main entrance. Trains run every 12 minutes in each direction."}
+          {zh ? "点线路图上的终点选择赶得上的车，或在到站板上手动选班次。各方向每 12 分钟一班。" : "Pick an endpoint on the map for the first train you can reach, or select an arrival. Trains run every 12 minutes."}
         </p>
-        <StopFinder lang={lang} offset={offset} choose={findTrain} />
+        <Journey key={offset + ":" + train.wait} train={train} offset={offset} lang={lang} lift={lift} setLift={setLift}
+          nextTrain={() => {
+            selectTrain(train.line.code, train.branch);
+            requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("#walk ." + s.action)?.focus({ preventScroll: true }));
+          }} />
+        <StopFinder lang={lang} offset={offset} choose={findTrain} lift={lift} />
         <HallGuide lang={lang} />
       </main>
       <footer className="mt-6 bg-[#101d32] text-[#f8f7ee]">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-3 py-5 sm:px-8">
           <p>{zh ? "潮汇站 · 虚构线路与演示时刻表" : "Tidecross · Fictional network and sample timetable"}</p>
-          <Link className="py-3 font-bold text-[#ffda39] underline" href="/styles/transit-wayfinding">
+          <a href="#hall" className="font-bold underline">{zh ? "回到站厅" : "Back to main hall"}</a>
+          <LocalizedLink className="py-3 font-bold text-[#ffda39] underline" href="/styles/transit-wayfinding">
             {zh ? "交通导视风格" : "Transit Wayfinding style"}
-          </Link>
+          </LocalizedLink>
         </div>
       </footer>
     </div>
