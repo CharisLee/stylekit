@@ -71,6 +71,7 @@ const PROFILE_SLUGS: Record<ProfileId, readonly string[]> = {
   ],
   literary: [
     "cottagecore",
+    "cyanotype-atlas",
     "dark-academia",
     "distill-style",
     "ink-wash",
@@ -127,9 +128,11 @@ const PROFILE_SLUGS: Record<ProfileId, readonly string[]> = {
     "neo-brutalist-playful",
     "neo-brutalist-soft",
     "pop-art",
+    "record-sleeve",
     "studio-bold",
     "swiss-poster",
     "swiss-style",
+    "transit-wayfinding",
   ],
   retro: [
     "arcade-crt",

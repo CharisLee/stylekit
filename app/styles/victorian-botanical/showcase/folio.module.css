@@ -1,0 +1,150 @@
+.folio {
+  --copper: #8b6914;
+  --wine: #6b3a3a;
+  --rule: rgb(139 105 20 / 50%);
+  --display: "Cormorant Garamond", "EB Garamond", var(--font-display-active, Georgia, "Songti SC", serif);
+  color: #2d4a2d;
+  background: #faf5ef;
+  font-family: Georgia, "Songti SC", "SimSun", "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.7;
+  padding-inline: clamp(18px, 5vw, 80px);
+}
+
+.folio :is(h1, h2, h3), .masthead {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.folio h1 {
+  font-size: clamp(2rem, 8.3vw, 5.75rem);
+  line-height: 1.04;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.folio h2 {
+  font-size: clamp(1.9rem, 4vw, 3.3rem);
+  letter-spacing: .01em;
+}
+
+.folio aside h2 { font-size: 1.05rem; line-height: 1.45; }
+.folio h3 { font-size: clamp(1.35rem, 2.5vw, 2rem); }
+.folio section { scroll-margin-top: 1.5rem; }
+.folio :is(button, summary, a) {
+  cursor: pointer;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  touch-action: manipulation;
+  transition: color 160ms, background-color 160ms, border-color 160ms;
+}
+.folio summary { display: grid; list-style: none; }
+.folio summary::-webkit-details-marker { display: none; }
+.folio :focus-visible { outline: 2px solid var(--copper); outline-offset: 4px; }
+.folio section:focus:not(:focus-visible) { outline: none; }
+.folio section:focus-visible { outline: 1px dotted var(--rule); outline-offset: 6px; }
+.folio ::selection { color: #faf5ef; background: var(--wine); }
+.folio :is(button, summary, a):active { color: var(--wine); }
+
+.masthead { font-size: clamp(1.3rem, 2.3vw, 2rem); }
+.caption {
+  font-size: .82rem;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: .17em;
+  line-height: 1.6;
+  color: var(--wine);
+}
+
+.chapter { padding-block: clamp(3.5rem, 7vw, 6.5rem); }
+.chapter + .chapter { border-top: 1px solid var(--rule); }
+.turn { gap: .55rem; font-style: italic; }
+@media (width < 400px) {
+  .folio .turn { font-size: .92rem; gap: .25rem; }
+  .folio .turn svg { width: 20px; }
+}
+.turn svg { width: 30px; height: 12px; flex-shrink: 0; }
+.line { font-style: italic; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--rule); }
+.key {
+  display: flex;
+  gap: 0 clamp(.7rem, 1.6vw, 1.7rem);
+  flex-wrap: wrap;
+  border-block: 1px solid var(--rule);
+  font-style: italic;
+}
+.key button { min-width: 44px; min-height: 48px; justify-content: center; border-bottom: 2px solid transparent; }
+.key button[aria-pressed="true"], .choice[aria-pressed="true"] {
+  color: var(--wine);
+  border-color: var(--copper);
+}
+.choice { border-bottom: 2px solid transparent; justify-content: center; }
+
+.folio .action {
+  padding: .55rem 1.4rem;
+  color: #faf5ef;
+  background: #2d4a2d;
+  border-radius: 6px;
+  border: 1px solid var(--copper);
+  letter-spacing: .04em;
+  justify-content: center;
+}
+.folio .action:active { background: var(--wine); }
+.field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  border-bottom: 1px solid rgb(45 74 45 / 55%);
+  color: #2d4a2d;
+  padding: .3rem;
+  font-style: normal;
+  font-size: 1.05rem;
+}
+.lens {
+  position: absolute;
+  width: 40%;
+  aspect-ratio: 1;
+  border: 3px double var(--copper);
+  border-radius: 50%;
+  background: #faf5ef;
+  box-shadow: 0 4px 12px rgb(45 74 45 / 14%);
+  overflow: hidden;
+  pointer-events: none;
+}
+.lens > div { width: 625%; transform-origin: left top; }
+.paper {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgb(45 74 45 / 30%);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(45 74 45 / 10%);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 768px) {
+  .folio h1 { font-size: clamp(2.75rem, 5.8vw, 5.25rem); }
+  .folio h1[data-long="true"] { font-size: clamp(2.25rem, 4.9vw, 4.5rem); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .folio :is(button, a, summary):hover { color: var(--copper); }
+  .folio .action:hover { color: #faf5ef; background: #3d5c3d; }
+  .line:hover { text-decoration-color: currentColor; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fresh { animation: impression 250ms cubic-bezier(.23, 1, .32, 1); }
+  @keyframes impression {
+    from { opacity: .38; transform: perspective(1200px) rotateY(-7deg); transform-origin: left; }
+    to { opacity: 1; transform: perspective(1200px) rotateY(0deg); transform-origin: left; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folio :is(button, summary, a) { transition: none; }
+}
+@media print {
+  .folio { padding: 0; }
+  .folio .omit { display: none; }
+  .folio .chapter { padding-block: 0; border: 0; }
+  .paper { box-shadow: none; }
+}

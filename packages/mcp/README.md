@@ -2,16 +2,16 @@
 
 MCP server for [StyleKit](https://stylekit.top) — search design styles and retrieve templates, assets, tokens, recipes, and lint checks from Claude, Cursor, or Windsurf.
 
-The server runs locally over stdio using the official MCP SDK. It bundles `stylekit-core`; the published process depends on `@modelcontextprotocol/sdk` and `zod`, and needs network access only for live catalogue data and remote assets. It is MIT-licensed.
+[Connect your agent](https://www.stylekit.top/en/developers) once to `https://www.stylekit.top/mcp` (Streamable HTTP, no API key). The same connection serves styles, layouts, animation code and interactions. No package or theme installation is needed.
 
 ## Tools
 
-All tools are read-only. Five tools total: `get_style` carries the optional
-tokens, recipe, and brief sections so the catalogue stays small.
+All tools are read-only. If you use the optional local stdio server, restart it to pick up an update.
 
 | Tool | What it does |
 |------|--------------|
 | `stylekit_search_styles` | Search styles by keyword and/or category |
+| `stylekit_design_prompt` | One short UI task → scoped layout, animation and interaction guidance from the bundled catalog |
 | `stylekit_list_assets` | Browse public templates and design assets by kind or query, with pagination and source provenance |
 | `stylekit_get_asset` | Retrieve a namespaced public asset detail and any source files the license permits |
 | `stylekit_get_style` | Full style profile, plus optional `include: ["tokens" \| "recipe" \| "brief"]` sections |
@@ -40,7 +40,7 @@ Add this configuration once to your MCP client:
   "mcpServers": {
     "stylekit": {
       "command": "npx",
-      "args": ["-y", "--prefer-online", "stylekit-mcp@latest"]
+      "args": ["-y", "stylekit-mcp@latest"]
     }
   }
 }
@@ -50,12 +50,7 @@ Add this configuration once to your MCP client:
 - **Cursor**: `.cursor/mcp.json`
 - **Windsurf**: the Windsurf MCP config
 
-When the client starts the MCP process, `npx` checks npm for the current
-`latest` release, including when the package is already cached. A running MCP
-process does not replace itself; restart the server or client to load an update.
-For a reproducible setup, replace `stylekit-mcp@latest` with an exact published
-version such as `stylekit-mcp@0.6.0`. The [npm caching options](https://docs.npmjs.com/cli/v11/commands/npm-exec/#a-note-on-caching)
-describe how `--prefer-online` handles cached packages.
+Use this only for clients that cannot connect over HTTP. For reproducible installs, replace `@latest` with the desired release version.
 
 To run a locally built copy instead, point your client at the absolute path:
 
@@ -85,6 +80,18 @@ the live API to return their actual file set; if that source is unavailable, the
 tool reports an error instead of returning a placeholder as code.
 
 ## Example
+
+For “商品列表用瀑布流，卡片依次淡入，悬停抬升”, call `stylekit_design_prompt`
+with `{"query":"瀑布流，依次淡入，悬停抬升"}`. No style lookup required. The text is
+the prompt; `structuredContent.methods` identifies the matches. Use `focus`
+(`layout`, `animation`, `interaction`) to restrict scope or `locale` (`zh`, `en`)
+to override the query language. For source, pass a method's `assetKind` and `id`
+to `stylekit_get_asset` as `kind` and `id`. Methods without an asset are guidance only.
+
+To explore options, pass `{"browse":true,"focus":"animation","query":"scroll"}`.
+The keyword is optional in browse mode. Browse returns names and IDs only (8 by
+default, `limit` up to 20). Pass `nextOffset` as `offset` for the next page.
+Use a returned ID as the next query for its full instructions.
 
 In your editor's AI chat:
 

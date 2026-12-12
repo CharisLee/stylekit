@@ -5,13 +5,11 @@ Command-line tool for [StyleKit](https://stylekit.top) — browse design styles,
 ## Usage
 
 ```bash
-npx -y --prefer-online stylekit-cli@latest <command> [args] [flags]
+npx -y https://github.com/AnxForever/stylekit/releases/download/mcp-v0.7.0/stylekit-cli.tgz <command> [args] [flags]
 ```
 
-This checks npm for the latest release whenever you run the command, even if a
-copy is already cached. Use an exact published version (for example
-`stylekit-cli@0.3.1`) when a script needs repeatable output. `--prefer-online`
-behavior is documented in [npm's cache options](https://docs.npmjs.com/cli/v11/commands/npm-exec/#a-note-on-caching).
+The pinned GitHub release includes the prompt command. Use the hosted MCP
+endpoint instead if you do not want to install a package.
 
 ## Commands
 
@@ -19,6 +17,7 @@ behavior is documented in [npm's cache options](https://docs.npmjs.com/cli/v11/c
 |---------|--------------|
 | `list` | List all styles (`--category <c>`, `--limit <n>`) |
 | `search <query>` | Search styles by keyword |
+| `prompt <task>` | Compose layout, animation and interaction instructions offline; `--focus layout\|animation\|interaction`, `--locale en\|zh` optional |
 | `show <slug>` | Show a style's full detail (philosophy, palette, do/don't, quality signals) |
 | `tokens <slug>` | Print a style's design tokens as JSON |
 | `recipe <slug> <component>` | Print a rendered component recipe (className + code) |
@@ -38,6 +37,21 @@ Errors use { error, code } plus source metadata when relevant. --help and
 --version are available.
 
 ## Examples
+
+Ask for one combination or browse just the relevant methods:
+
+```bash
+npx -y https://github.com/AnxForever/stylekit/releases/download/mcp-v0.7.0/stylekit-cli.tgz prompt "地图找房，依次淡入，双指缩放"
+stylekit prompt "split screen, scroll reveal" --focus animation --json
+stylekit prompt --browse --focus animation scroll --limit 5 --json
+stylekit prompt scroll-exploded-view --locale zh
+```
+
+Browsing returns short names and IDs (8 by default, 20 maximum). Continue with
+`--offset` set to the returned `nextOffset`. Use any ID as a prompt query.
+
+Plain text is ready for the agent. JSON adds the locale, bundled source and matched
+method IDs. With no match, the CLI exits with code 1 and reports `NO_MATCH` on stderr in JSON mode.
 
 ```bash
 stylekit list --category retro
